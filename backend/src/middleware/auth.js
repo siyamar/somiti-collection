@@ -2,6 +2,9 @@ import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
 import pool from '../db/pool.js';
 
+// must_change_password = 1 থাকা অবস্থায় শুধু এই API-গুলো খোলা থাকে
+const PASSWORD_CHANGE_ALLOWED_PATHS = new Set(['/api/auth/me', '/api/auth/change-password']);
+
 /**
  * Authentication middleware that verifies JWT from httpOnly cookie or Authorization header.
  * Reloads user from database and checks if active and if token_version matches.
@@ -59,6 +62,16 @@ export async function authMiddleware(req, res, next) {
       return res.status(401).json({
         error: {
           message: 'পাসওয়ার্ড পরিবর্তন বা সেশন রিসেট হওয়ার কারণে পুনরায় লগইন করুন।',
+        },
+      });
+    }
+
+    // অস্থায়ী পাসওয়ার্ডে লগইন থাকলে পাসওয়ার্ড বদলানোর আগে আর কোনো API চলবে না
+    if (user.must_change_password && !PASSWORD_CHANGE_ALLOWED_PATHS.has(req.originalUrl.split('?')[0])) {
+      return res.status(403).json({
+        error: {
+          code: 'PASSWORD_CHANGE_REQUIRED',
+          message: 'কাজ শুরু করার আগে অনুগ্রহ করে আপনার পাসওয়ার্ড পরিবর্তন করুন।',
         },
       });
     }

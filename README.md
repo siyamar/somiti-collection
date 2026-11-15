@@ -77,7 +77,7 @@ npm install
 ### ৩. ডাটাবেস তৈরি ও পরিবেশ কনফিগারেশন (`.env`)
 MySQL সার্ভারে একটি ডাটাবেস তৈরি করুন:
 ```sql
-CREATE DATABASE jomakhata CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE somiti_collection CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
 `backend/.env` ফাইলটি ওপেন করে আপনার ডাটাবেসের তথ্য দিন:
@@ -90,7 +90,7 @@ DB_HOST=localhost
 DB_PORT=3306
 DB_USER=root
 DB_PASSWORD=your_mysql_password
-DB_NAME=jomakhata
+DB_NAME=somiti_collection
 
 JWT_SECRET=sobuj_bangla_samity_super_secure_secret_key_2026
 SMS_DRIVER=fake

@@ -14,6 +14,7 @@ export const createMemberSchema = z.object({
   }),
   daily_amount: z.coerce.number().min(0, { message: 'দৈনিক সঞ্চয়ের পরিমাণ ০ বা তার বেশি হতে হবে' }),
   joined_at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: 'ভর্তির তারিখ YYYY-MM-DD ফরম্যাটে দিন' }),
+  collector_id: z.coerce.number().optional().nullable(),
 });
 
 export const updateMemberSchema = z.object({
@@ -26,6 +27,7 @@ export const updateMemberSchema = z.object({
   nominee_phone: z.string().optional().nullable(),
   daily_amount: z.coerce.number().min(0, { message: 'দৈনিক সঞ্চয়ের পরিমাণ ০ বা তার বেশি হতে হবে' }),
   joined_at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: 'ভর্তির তারিখ সঠিক ফরম্যাটে দিন' }),
+  collector_id: z.coerce.number().optional().nullable(),
 });
 
 export const updateStatusSchema = z.object({
@@ -37,8 +39,16 @@ export const updateStatusSchema = z.object({
  */
 export async function getMembers(req, res, next) {
   try {
-    const { q, area, status, page, limit } = req.query;
-    const result = await memberService.getMembers({ q, area, status, page, limit });
+    const { q, area, status, collector_id, page, limit } = req.query;
+    const result = await memberService.getMembers({
+      q,
+      area,
+      status,
+      collector_id: collector_id ? parseInt(collector_id, 10) : undefined,
+      page,
+      limit,
+      user: req.user,
+    });
     return res.json(result);
   } catch (err) {
     next(err);

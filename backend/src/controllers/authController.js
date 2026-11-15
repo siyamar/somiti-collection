@@ -38,6 +38,28 @@ export const loginLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+// পরপর এতবার ভুল পাসওয়ার্ড দিলে অ্যাকাউন্ট LOCK_MINUTES মিনিট লক থাকবে
+const MAX_FAILED_LOGINS = 5;
+const LOCK_MINUTES = 15;
+
+// অজানা নম্বরের জন্য সময় সমান রাখতে একটা আসল bcrypt hash (cost 10)
+const DUMMY_PASSWORD_HASH = bcrypt.hashSync('timing-equalizer-not-a-real-password', 10);
+
+function lockedResponse(res, secondsLeft) {
+  const minutes = Math.max(1, Math.ceil(secondsLeft / 60));
+  return res.status(423).json({
+    error: {
+      code: 'ACCOUNT_LOCKED',
+      message: `বারবার ভুল পাসওয়ার্ড দেওয়ায় অ্যাকাউন্টটি সাময়িকভাবে লক করা হয়েছে। ${minutes} মিনিট পর আবার চেষ্টা করুন অথবা এডমিনের সাথে যোগাযোগ করুন।`,
+    },
+  });
+}
+
+function clientIp(req) {
+  const ip = req.ip || req.socket?.remoteAddress || '';
+  return ip.replace(/^::ffff:/, '').slice(0, 45) || null;
+}
+
 /**
  * Creates and sets httpOnly authentication cookie
  */
@@ -66,12 +88,15 @@ export async function login(req, res) {
   const { phone, password } = req.body;
 
   const [rows] = await pool.query(
-    `SELECT id, name, phone, password_hash, role, is_active, must_change_password, token_version
+    `SELECT id, name, phone, password_hash, role, is_active, must_change_password, token_version,
+            locked_until, GREATEST(TIMESTAMPDIFF(SECOND, NOW(), locked_until), 0) AS lock_seconds_left
      FROM users WHERE phone = ?`,
     [phone]
   );
 
   if (rows.length === 0) {
+    // অজানা নম্বরেও bcrypt চালানো হয়, যাতে উত্তরের সময় দেখে নম্বর আছে কিনা বোঝা না যায়
+    await bcrypt.compare(password, DUMMY_PASSWORD_HASH);
     return res.status(401).json({
       error: {
         message: 'মোবাইল নম্বর অথবা পাসওয়ার্ড সঠিক নয়।',
@@ -81,8 +106,31 @@ export async function login(req, res) {
 
   const user = rows[0];
 
+  if (user.lock_seconds_left > 0) {
+    return lockedResponse(res, user.lock_seconds_left);
+  }
+
   const match = await bcrypt.compare(password, user.password_hash);
   if (!match) {
+    // locked_until আগে লেখা হয়েছে, তাই দুটো ঘরই পুরোনো failed_login_count দিয়ে হিসাব হয়।
+    // updated_at = updated_at: লগইনের চেষ্টা প্রোফাইল বদল নয়।
+    await pool.query(
+      `UPDATE users
+       SET locked_until = IF(failed_login_count + 1 >= ?, NOW() + INTERVAL ? MINUTE, locked_until),
+           failed_login_count = IF(failed_login_count + 1 >= ?, 0, failed_login_count + 1),
+           updated_at = updated_at
+       WHERE id = ?`,
+      [MAX_FAILED_LOGINS, LOCK_MINUTES, MAX_FAILED_LOGINS, user.id]
+    );
+
+    const [[after]] = await pool.query(
+      'SELECT GREATEST(TIMESTAMPDIFF(SECOND, NOW(), locked_until), 0) AS lock_seconds_left FROM users WHERE id = ?',
+      [user.id]
+    );
+    if (after.lock_seconds_left > 0) {
+      return lockedResponse(res, after.lock_seconds_left);
+    }
+
     return res.status(401).json({
       error: {
         message: 'মোবাইল নম্বর অথবা পাসওয়ার্ড সঠিক নয়।',
@@ -98,8 +146,14 @@ export async function login(req, res) {
     });
   }
 
-  // Update last login timestamp
-  await pool.query('UPDATE users SET last_login_at = NOW() WHERE id = ?', [user.id]);
+  // সফল লগইন: ভুলের হিসাব মুছে শেষ লগইনের সময় ও IP রাখা হয়
+  await pool.query(
+    `UPDATE users
+     SET failed_login_count = 0, locked_until = NULL,
+         last_login_at = NOW(), last_login_ip = ?, updated_at = updated_at
+     WHERE id = ?`,
+    [clientIp(req), user.id]
+  );
 
   // Set httpOnly cookie
   setAuthCookie(res, user.id, user.token_version);
@@ -183,7 +237,8 @@ export async function changePassword(req, res) {
 
   await pool.query(
     `UPDATE users
-     SET password_hash = ?, must_change_password = 0, token_version = ?
+     SET password_hash = ?, must_change_password = 0, token_version = ?,
+         password_changed_at = NOW()
      WHERE id = ?`,
     [newHash, nextTokenVersion, userId]
   );

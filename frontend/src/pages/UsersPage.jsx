@@ -162,6 +162,16 @@ export default function UsersPage() {
     }
   };
 
+  const handleUnlock = async (user) => {
+    try {
+      await api.post(`/users/${user.id}/unlock`);
+      setSuccess(`${user.name}-এর অ্যাকাউন্টের লক খুলে দেওয়া হয়েছে।`);
+      fetchUsers();
+    } catch (err) {
+      alert(err.response?.data?.error?.message || 'লক খোলা সম্ভব হয়নি');
+    }
+  };
+
   const getInitial = (name) => (name ? name.trim().charAt(0) : 'ব');
 
   return (
@@ -245,6 +255,14 @@ export default function UsersPage() {
                               পাসওয়ার্ড রিসেট পেন্ডিং
                             </span>
                           )}
+                          {u.locked_until && (
+                            <span
+                              className="ml-1 text-[10px] text-red-700 bg-red-50 px-1.5 py-0.2 rounded font-medium"
+                              title={`লক থাকবে: ${formatDate(u.locked_until)} পর্যন্ত`}
+                            >
+                              লক করা
+                            </span>
+                          )}
                         </div>
                       </div>
                     </td>
@@ -290,6 +308,11 @@ export default function UsersPage() {
                       {u.last_login_at
                         ? formatDate(u.last_login_at)
                         : 'এখনো লগইন করেননি'}
+                      {u.last_login_ip && (
+                        <div className="font-mono-num text-[10px] text-ink-light">
+                          IP: {u.last_login_ip}
+                        </div>
+                      )}
                     </td>
 
                     {/* Actions */}
@@ -308,6 +331,17 @@ export default function UsersPage() {
                         >
                           পাসওয়ার্ড রিসেট
                         </button>
+                        {u.locked_until && (
+                          <>
+                            <span className="text-line">•</span>
+                            <button
+                              onClick={() => handleUnlock(u)}
+                              className="text-red-700 hover:underline flex items-center gap-1"
+                            >
+                              লক খুলুন
+                            </button>
+                          </>
+                        )}
                       </div>
                     </td>
                   </tr>

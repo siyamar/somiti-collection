@@ -1,19 +1,32 @@
 import { z } from 'zod';
 import * as dayService from '../services/dayService.js';
 
+export const collectSingleSchema = z.object({
+  member_id: z.number({ required_error: 'সদস্য আইডি আবশ্যক' }),
+  kisti_amount: z.coerce.number().min(0).optional().default(0),
+  savings_amount: z.coerce.number().min(0).optional().default(0),
+  amount: z.coerce.number().min(0).optional(),
+  note: z.string().optional().nullable(),
+  reason: z.string().max(255).optional().nullable(), // admin edit-এ বাধ্যতামূলক (service যাচাই করে)
+});
+
 export const updateCollectionsSchema = z.object({
   collections: z.array(
     z.object({
       member_id: z.number(),
-      amount: z.coerce.number().min(0, { message: 'টাকার পরিমাণ ০ বা তার বেশি হতে হবে' }),
+      kisti_amount: z.coerce.number().min(0).optional().default(0),
+      savings_amount: z.coerce.number().min(0).optional().default(0),
+      amount: z.coerce.number().min(0).optional(),
       note: z.string().optional().nullable(),
+      reason: z.string().max(255).optional().nullable(),
     })
   ),
 });
 
 export const correctCollectionSchema = z.object({
-  new_amount: z.coerce.number().min(0, { message: 'সংশোধিত পরিমাণ ০ বা তার বেশি হতে হবে' }),
-  reason: z.string().min(2, { message: 'সংশোধনের সঠিক কারণ উল্লেখ করা আবশ্যক' }),
+  kisti_amount: z.coerce.number().min(0, { message: 'কিস্তি ০ বা তার বেশি হতে হবে' }),
+  savings_amount: z.coerce.number().min(0, { message: 'সঞ্চয় ০ বা তার বেশি হতে হবে' }),
+  reason: z.string().min(2, { message: 'সংশোধনের সঠিক কারণ উল্লেখ করা আবশ্যক' }).max(255),
 });
 
 /**
@@ -22,14 +35,64 @@ export const correctCollectionSchema = z.object({
 export async function getDayByDate(req, res, next) {
   try {
     const { date } = req.params;
+    const { collector_id } = req.query;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
       return res.status(400).json({
         error: { message: 'তারিখ অবশ্যই YYYY-MM-DD ফরম্যাটে হতে হবে।' },
       });
     }
 
-    const data = await dayService.getDayByDate(date, req.user);
+    const data = await dayService.getDayByDate(date, req.user, collector_id);
     return res.json(data);
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * GET /api/days/:date/pending
+ */
+export async function getDayPendingSheet(req, res, next) {
+  try {
+    const { date } = req.params;
+    const { collector_id } = req.query;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      return res.status(400).json({
+        error: { message: 'তারিখ অবশ্যই YYYY-MM-DD ফরম্যাটে হতে হবে।' },
+      });
+    }
+
+    const data = await dayService.getDayPendingSheet(date, req.user, collector_id);
+    return res.json(data);
+  } catch (err) {
+    next(err);
+  }
+}
+
+
+/**
+ * POST /api/days/:id/collect-single
+ */
+export async function collectSingle(req, res, next) {
+  try {
+    const dayId = parseInt(req.params.id, 10);
+    const parsed = collectSingleSchema.parse(req.body);
+    const result = await dayService.collectSingle(dayId, parsed, req.user);
+    return res.json(result);
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * GET /api/days/:id/members/:memberId/history
+ */
+export async function getMemberCollectionHistory(req, res, next) {
+  try {
+    const dayId = parseInt(req.params.id, 10);
+    const memberId = parseInt(req.params.memberId, 10);
+    const result = await dayService.getMemberCollectionHistory(dayId, memberId, req.user);
+    return res.json(result);
   } catch (err) {
     next(err);
   }
@@ -68,7 +131,20 @@ export async function addNewMembers(req, res, next) {
 export async function confirmDay(req, res, next) {
   try {
     const dayId = parseInt(req.params.id, 10);
-    const result = await dayService.confirmDay(dayId, req.user.id);
+    const result = await dayService.confirmDay(dayId, req.user);
+    return res.json(result);
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * POST /api/days/:id/reopen (Admin only)
+ */
+export async function reopenDay(req, res, next) {
+  try {
+    const dayId = parseInt(req.params.id, 10);
+    const result = await dayService.reopenDay(dayId, req.user);
     return res.json(result);
   } catch (err) {
     next(err);
@@ -94,10 +170,10 @@ export async function retryDaySms(req, res, next) {
 export async function correctCollection(req, res, next) {
   try {
     const collectionId = parseInt(req.params.id, 10);
-    const { new_amount, reason } = correctCollectionSchema.parse(req.body);
+    const { kisti_amount, savings_amount, reason } = correctCollectionSchema.parse(req.body);
     const result = await dayService.correctCollection(
       collectionId,
-      new_amount,
+      { kisti_amount, savings_amount },
       reason,
       req.user.id
     );

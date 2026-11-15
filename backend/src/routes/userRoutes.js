@@ -1,9 +1,11 @@
 import { Router } from 'express';
 import {
   getUsers,
+  getCollectors,
   createUser,
   updateUser,
   resetPassword,
+  unlockUser,
   createUserSchema,
   updateUserSchema,
   resetPasswordSchema,
@@ -13,12 +15,15 @@ import { validate } from '../middleware/validate.js';
 
 const router = Router();
 
-// All user management routes require admin role
-router.use(authMiddleware, requireAdmin);
+// Collectors endpoint accessible to authenticated users
+router.use(authMiddleware);
+router.get('/collectors', getCollectors);
 
-router.get('/', getUsers);
-router.post('/', validate(createUserSchema), createUser);
-router.put('/:id', validate(updateUserSchema), updateUser);
-router.post('/:id/reset-password', validate(resetPasswordSchema), resetPassword);
+// All other user management routes require admin role
+router.get('/', requireAdmin, getUsers);
+router.post('/', requireAdmin, validate(createUserSchema), createUser);
+router.put('/:id', requireAdmin, validate(updateUserSchema), updateUser);
+router.post('/:id/reset-password', requireAdmin, validate(resetPasswordSchema), resetPassword);
+router.post('/:id/unlock', requireAdmin, unlockUser);
 
 export default router;

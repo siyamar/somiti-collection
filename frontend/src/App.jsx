@@ -5,7 +5,9 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import MainLayout from './layouts/MainLayout';
 import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
-import CollectionsPage from './pages/CollectionsPage';
+import CollectionSheet from './pages/CollectionSheet';
+import DraftsPage from './pages/DraftsPage';
+import CollectionsOld from './pages/CollectionsOld';
 import MembersPage from './pages/MembersPage';
 import MemberDetailPage from './pages/MemberDetailPage';
 import ReportsPage from './pages/ReportsPage';
@@ -86,7 +88,9 @@ export default function App() {
             >
               <Route index element={<Navigate to="/dashboard" replace />} />
               <Route path="dashboard" element={<DashboardPage />} />
-              <Route path="collections" element={<CollectionsPage />} />
+              <Route path="collections" element={<CollectionSheet />} />
+              <Route path="drafts" element={<DraftsPage />} />
+              <Route path="collections-old" element={<CollectionsOld />} />
               <Route path="members" element={<MembersPage />} />
               <Route path="members/:id" element={<MemberDetailPage />} />
               <Route path="reports" element={<ReportsPage />} />

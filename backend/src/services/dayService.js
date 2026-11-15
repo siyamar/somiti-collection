@@ -29,6 +29,90 @@ export function validateDateAccess(dateStr, user) {
 }
 
 /**
+ * Collector may only touch members assigned to them (or unassigned ones),
+ * matching the member filter used when building the sheet.
+ */
+async function assertCollectorOwnsMember(conn, memberId, user) {
+  if (user.role !== 'collector') return;
+
+  const [rows] = await conn.query(
+    'SELECT id FROM members WHERE id = ? AND (collector_id = ? OR collector_id IS NULL)',
+    [memberId, user.id]
+  );
+  if (rows.length === 0) {
+    const err = new Error('এই সদস্য আপনার দায়িত্বে নেই।');
+    err.status = 403;
+    throw err;
+  }
+}
+
+/**
+ * Writes a member's collection for a day as a new version row.
+ * - If a latest row exists it becomes status='edited', is_latest=0 and the new row points to it via ref_id;
+ *   a reason is mandatory in that case.
+ * - collected_by / created_by / created_at are carried over from the original collector's row,
+ *   updated_by is whoever made this change (updated_at is set by MySQL).
+ */
+async function writeCollectionVersion(conn, { dayId, memberId, kisti, savings, amount, note, status, reason, userId }) {
+  const [memRows] = await conn.query(
+    'SELECT id, name, daily_amount, daily_kisti, daily_savings FROM members WHERE id = ?',
+    [memberId]
+  );
+  if (memRows.length === 0) {
+    const err = new Error('সদস্য পাওয়া যায়নি।');
+    err.status = 404;
+    throw err;
+  }
+  const member = memRows[0];
+
+  const [existing] = await conn.query(
+    'SELECT * FROM collections WHERE day_id = ? AND member_id = ? AND is_latest = 1 FOR UPDATE',
+    [dayId, memberId]
+  );
+  const prev = existing[0] || null;
+  const cleanReason = reason ? String(reason).trim() : '';
+
+  if (prev && !cleanReason) {
+    const err = new Error('রেকর্ড বদলানোর কারণ লেখা বাধ্যতামূলক।');
+    err.status = 400;
+    throw err;
+  }
+
+  if (prev) {
+    await conn.query("UPDATE collections SET status = 'edited', is_latest = 0 WHERE id = ?", [prev.id]);
+  }
+
+  const originalCollector = prev ? (prev.created_by ?? prev.collected_by) : userId;
+  const [insertResult] = await conn.query(
+    `INSERT INTO collections (
+      day_id, member_id, expected_amount, expected_kisti, expected_savings,
+      kisti_amount, savings_amount, amount, note,
+      status, is_latest, ref_id, reason, collected_by, created_by, updated_by, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, COALESCE(?, NOW()))`,
+    [
+      dayId,
+      memberId,
+      prev ? prev.expected_amount : member.daily_amount || 0,
+      prev ? prev.expected_kisti : member.daily_kisti || 0,
+      prev ? prev.expected_savings : member.daily_savings || 0,
+      kisti,
+      savings,
+      amount,
+      note ?? prev?.note ?? null,
+      status,
+      prev ? prev.id : null,
+      prev ? cleanReason : null,
+      prev ? prev.collected_by : userId,
+      originalCollector,
+      userId,
+      prev ? prev.created_at : null,
+    ]
+  );
+
+  return { id: insertResult.insertId, prev, member };
+}
+
+/**
  * Helper to get settings as key-value map
  */
 async function getSettingsMap(conn = pool) {
@@ -41,13 +125,15 @@ async function getSettingsMap(conn = pool) {
 }
 
 /**
- * GET day by date: Opens existing or creates draft with active members (Rule 3)
+ * GET day by date:
+ * Returns day details, list of members (filtered by collector if collector role),
+ * collection state (pending/draft/submitted), collector info and real-time total savings.
  */
-export async function getDayByDate(dateStr, user) {
+export async function getDayByDate(dateStr, user, filterCollectorId = null) {
   validateDateAccess(dateStr, user);
 
   return await withTransaction(async (conn) => {
-    // Check if day exists
+    // 1. Check if day exists or create a draft day
     const [dayRows] = await conn.query(
       `SELECT d.*, u.name as creator_name, c.name as confirmed_by_name
        FROM collection_days d
@@ -58,9 +144,7 @@ export async function getDayByDate(dateStr, user) {
     );
 
     let day;
-
     if (dayRows.length === 0) {
-      // Create new draft day (Rule 3)
       const [insertResult] = await conn.query(
         `INSERT INTO collection_days (collect_date, status, total_amount, created_by)
          VALUES (?, 'draft', 0, ?)`,
@@ -68,33 +152,6 @@ export async function getDayByDate(dateStr, user) {
       );
 
       const dayId = insertResult.insertId;
-
-      // Select all active members who joined on or before this date
-      const [activeMembers] = await conn.query(
-        `SELECT id, daily_amount FROM members
-         WHERE status = 'active' AND joined_at <= ?
-         ORDER BY id ASC`,
-        [dateStr]
-      );
-
-      // Insert collection rows for each active member
-      if (activeMembers.length > 0) {
-        const values = activeMembers.map((m) => [
-          dayId,
-          m.id,
-          m.daily_amount || 0,
-          m.daily_amount || 0, // expected_amount = amount = members.daily_amount (Rule 3)
-          null,
-          user.id,
-        ]);
-
-        await conn.query(
-          `INSERT INTO collections (day_id, member_id, expected_amount, amount, note, updated_by)
-           VALUES ?`,
-          [values]
-        );
-      }
-
       const [newDay] = await conn.query(
         `SELECT d.*, u.name as creator_name, NULL as confirmed_by_name
          FROM collection_days d
@@ -102,47 +159,176 @@ export async function getDayByDate(dateStr, user) {
          WHERE d.id = ?`,
         [dayId]
       );
-
       day = newDay[0];
     } else {
       day = dayRows[0];
     }
 
-    // Retrieve collection rows joined with member info and total savings (Rule 2)
-    const [collections] = await conn.query(
+    // 2. Build member conditions based on role & collector assignment
+    const conditions = ['m.status = ?', 'm.joined_at <= ?'];
+    const params = [day.id, day.id, 'active', dateStr];
+
+    if (user.role === 'collector') {
+      conditions.push('(m.collector_id = ? OR m.collector_id IS NULL)');
+      params.push(user.id);
+    } else if (filterCollectorId) {
+      conditions.push('m.collector_id = ?');
+      params.push(parseInt(filterCollectorId, 10));
+    }
+
+    const whereClause = conditions.join(' AND ');
+
+    // 3. Query all eligible members with their latest collection for this day
+    const [rows] = await conn.query(
       `SELECT
-        c.id,
-        c.day_id,
-        c.member_id,
-        c.expected_amount,
-        c.amount,
-        c.note,
-        c.updated_at,
+        m.id AS member_id,
         m.member_code,
         m.name AS member_name,
         m.phone AS member_phone,
         m.area,
         m.photo_path,
+        m.daily_amount AS expected_amount,
+        m.daily_kisti AS expected_kisti,
+        m.daily_savings AS expected_savings,
+        m.collector_id AS assigned_collector_id,
+        u_assign.name AS assigned_collector_name,
+
+        c.id AS collection_id,
+        c.day_id,
+        c.kisti_amount,
+        c.savings_amount,
+        c.amount,
+        c.note,
+        c.status AS collection_status,
+        c.is_latest,
+        c.created_at AS collected_at,
+        c.collected_by,
+        u_col.id AS collector_id,
+        u_col.name AS collector_name,
+        u_col.phone AS collector_phone,
+
         (
           SELECT COALESCE(SUM(col.amount), 0)
           FROM collections col
           JOIN collection_days cd ON cd.id = col.day_id
-          WHERE col.member_id = m.id AND cd.status = 'confirmed'
+          WHERE col.member_id = m.id 
+            AND cd.status = 'confirmed' 
+            AND col.is_latest = 1
         ) AS total_savings,
+
+        (
+          SELECT COALESCE(SUM(col.kisti_amount), 0)
+          FROM collections col
+          JOIN collection_days cd ON cd.id = col.day_id
+          WHERE col.member_id = m.id 
+            AND cd.status = 'confirmed' 
+            AND col.is_latest = 1
+        ) AS total_kisti_paid,
+
+        (
+          SELECT COALESCE(SUM(col.savings_amount), 0)
+          FROM collections col
+          JOIN collection_days cd ON cd.id = col.day_id
+          WHERE col.member_id = m.id 
+            AND cd.status = 'confirmed' 
+            AND col.is_latest = 1
+        ) AS total_savings_paid,
+
         (
           SELECT MAX(cd.collect_date)
           FROM collections col
           JOIN collection_days cd ON cd.id = col.day_id
-          WHERE col.member_id = m.id AND col.amount > 0 AND cd.status = 'confirmed'
+          WHERE col.member_id = m.id 
+            AND col.amount > 0 
+            AND cd.status = 'confirmed' 
+            AND col.is_latest = 1
         ) AS last_paid_date,
+
         s.status AS sms_status
-       FROM collections c
-       JOIN members m ON m.id = c.member_id
-       LEFT JOIN sms_logs s ON s.day_id = c.day_id AND s.member_id = c.member_id
-       WHERE c.day_id = ?
+
+       FROM members m
+       LEFT JOIN users u_assign ON u_assign.id = m.collector_id
+       LEFT JOIN collections c ON c.day_id = ? AND c.member_id = m.id AND c.is_latest = 1
+       LEFT JOIN users u_col ON u_col.id = c.collected_by
+       LEFT JOIN sms_logs s ON s.day_id = ? AND s.member_id = m.id
+       WHERE ${whereClause}
        ORDER BY m.id ASC`,
-      [day.id]
+      params
     );
+
+    // 4. Format collections list and calculate real-time totals
+    let expectedTotal = 0;
+    let collectedTotal = 0;
+    let paidCount = 0;
+    let unpaidCount = 0;
+    let pendingCount = 0;
+    let draftCount = 0;
+
+    const collections = rows.map((r) => {
+      const isCollected = r.collection_id !== null && r.collection_id !== undefined;
+      const expectedAmount = Number(r.expected_amount) || 0;
+      const expectedKisti = Number(r.expected_kisti) || 0;
+      const expectedSavings = Number(r.expected_savings) || 0;
+      expectedTotal += expectedAmount;
+
+      let currentKisti = expectedKisti;
+      let currentSavings = expectedSavings;
+      let currentAmount = expectedAmount; // suggested default for pending
+
+      if (isCollected) {
+        currentKisti = Number(r.kisti_amount) || 0;
+        currentSavings = Number(r.savings_amount) || 0;
+        currentAmount = Number(r.amount) || (currentKisti + currentSavings);
+        collectedTotal += currentAmount;
+        if (currentAmount > 0) {
+          paidCount++;
+        } else {
+          unpaidCount++;
+        }
+
+        if (r.collection_status === 'draft') {
+          draftCount++;
+        }
+      } else {
+        pendingCount++;
+      }
+
+      return {
+        id: r.collection_id || null,
+        day_id: day.id,
+        member_id: r.member_id,
+        member_code: r.member_code,
+        member_name: r.member_name,
+        member_phone: r.member_phone,
+        area: r.area,
+        photo_path: r.photo_path,
+        expected_amount: expectedAmount,
+        expected_kisti: expectedKisti,
+        expected_savings: expectedSavings,
+        kisti_amount: currentKisti,
+        savings_amount: currentSavings,
+        amount: currentAmount,
+        original_amount: isCollected ? Number(r.amount) : null,
+        original_kisti: isCollected ? Number(r.kisti_amount) : null,
+        original_savings: isCollected ? Number(r.savings_amount) : null,
+        note: r.note || '',
+        is_collected: isCollected,
+        status: isCollected ? r.collection_status : 'pending',
+        is_latest: r.is_latest ?? (isCollected ? 1 : 0),
+        collected_by: r.collected_by || null,
+        collector_id: r.collector_id || null,
+        collector_name: r.collector_name || null,
+        collector_phone: r.collector_phone || null,
+        collected_at: r.collected_at || null,
+        assigned_collector_id: r.assigned_collector_id || null,
+        assigned_collector_name: r.assigned_collector_name || null,
+        total_savings: Number(r.total_savings) || 0,
+        total_kisti_paid: Number(r.total_kisti_paid) || 0,
+        total_savings_paid: Number(r.total_savings_paid) || 0,
+        last_paid_date: r.last_paid_date || null,
+        sms_status: r.sms_status || null,
+      };
+    });
 
     // Retrieve corrections if any
     const [corrections] = await conn.query(
@@ -155,22 +341,6 @@ export async function getDayByDate(dateStr, user) {
        ORDER BY cc.id DESC`,
       [day.id]
     );
-
-    // Calculate sheet totals
-    let expectedTotal = 0;
-    let collectedTotal = 0;
-    let paidCount = 0;
-    let unpaidCount = 0;
-
-    collections.forEach((r) => {
-      expectedTotal += Number(r.expected_amount) || 0;
-      collectedTotal += Number(r.amount) || 0;
-      if (Number(r.amount) > 0) {
-        paidCount++;
-      } else {
-        unpaidCount++;
-      }
-    });
 
     // SMS summary
     const [smsRows] = await conn.query(
@@ -194,13 +364,248 @@ export async function getDayByDate(dateStr, user) {
         total_members: collections.length,
         paid_count: paidCount,
         unpaid_count: unpaidCount,
+        pending_count: pendingCount,
+        draft_count: draftCount,
+        submitted_count: day.status === 'confirmed' ? collections.length : 0,
       },
     };
   });
 }
 
 /**
- * Saves draft collections: PUT /api/days/:id/collections
+ * GET day pending sheet:
+ * Returns data for CollectionSheet.jsx:
+ * {
+ *   day: { id, status },
+ *   rows: [{ member_id, name, member_code, expected_installment, expected_savings, total_installment, total_savings }],
+ *   submitted: { count, installment, savings }
+ * }
+ */
+export async function getDayPendingSheet(dateStr, user, filterCollectorId = null) {
+  validateDateAccess(dateStr, user);
+
+  return await withTransaction(async (conn) => {
+    // 1. Check if day exists or create a draft day
+    const [dayRows] = await conn.query(
+      'SELECT id, status FROM collection_days WHERE collect_date = ?',
+      [dateStr]
+    );
+
+    let day;
+    if (dayRows.length === 0) {
+      const [insertResult] = await conn.query(
+        `INSERT INTO collection_days (collect_date, status, total_amount, created_by)
+         VALUES (?, 'draft', 0, ?)`,
+        [dateStr, user.id]
+      );
+      day = { id: insertResult.insertId, status: 'draft' };
+    } else {
+      day = { id: dayRows[0].id, status: dayRows[0].status };
+    }
+
+    // 2. Query today's submitted/draft collections count and sums
+    let subQuery = `
+      SELECT 
+        COUNT(c.id) AS count,
+        COALESCE(SUM(c.kisti_amount), 0) AS installment,
+        COALESCE(SUM(c.savings_amount), 0) AS savings
+      FROM collections c
+      JOIN members m ON m.id = c.member_id
+      WHERE c.day_id = ? AND c.is_latest = 1
+    `;
+    const subParams = [day.id];
+    if (user.role === 'collector') {
+      subQuery += ' AND (m.collector_id = ? OR m.collector_id IS NULL)';
+      subParams.push(user.id);
+    } else if (filterCollectorId) {
+      subQuery += ' AND m.collector_id = ?';
+      subParams.push(parseInt(filterCollectorId, 10));
+    }
+
+    const [subRows] = await conn.query(subQuery, subParams);
+    const submitted = {
+      count: Number(subRows[0]?.count) || 0,
+      installment: Number(subRows[0]?.installment) || 0,
+      savings: Number(subRows[0]?.savings) || 0,
+    };
+
+    // 3. Query active members NOT yet submitted for this day
+    const conditions = ['m.status = ?', 'm.joined_at <= ?', 'c.id IS NULL'];
+    const params = [dateStr, dateStr, day.id, 'active', dateStr];
+
+    if (user.role === 'collector') {
+      conditions.push('(m.collector_id = ? OR m.collector_id IS NULL)');
+      params.push(user.id);
+    } else if (filterCollectorId) {
+      conditions.push('m.collector_id = ?');
+      params.push(parseInt(filterCollectorId, 10));
+    }
+
+    const whereClause = conditions.join(' AND ');
+
+    const [rows] = await conn.query(
+      `SELECT
+        m.id AS member_id,
+        m.name,
+        m.member_code,
+        COALESCE(m.daily_kisti, 0) AS expected_installment,
+        COALESCE(m.daily_savings, 0) AS expected_savings,
+        (
+          SELECT COALESCE(SUM(col.kisti_amount), 0)
+          FROM collections col
+          JOIN collection_days cd ON cd.id = col.day_id
+          WHERE col.member_id = m.id 
+            AND cd.status = 'confirmed' 
+            AND cd.collect_date < ?
+            AND col.is_latest = 1
+        ) AS total_installment,
+        (
+          SELECT COALESCE(SUM(col.savings_amount), 0)
+          FROM collections col
+          JOIN collection_days cd ON cd.id = col.day_id
+          WHERE col.member_id = m.id 
+            AND cd.status = 'confirmed' 
+            AND cd.collect_date < ?
+            AND col.is_latest = 1
+        ) AS total_savings
+       FROM members m
+       LEFT JOIN collections c ON c.day_id = ? AND c.member_id = m.id AND c.is_latest = 1
+       WHERE ${whereClause}
+       ORDER BY m.id ASC`,
+      params
+    );
+
+    const formattedRows = rows.map((r) => ({
+      member_id: r.member_id,
+      name: r.name,
+      member_code: r.member_code,
+      expected_installment: Number(r.expected_installment) || 0,
+      expected_savings: Number(r.expected_savings) || 0,
+      total_installment: Number(r.total_installment) || 0,
+      total_savings: Number(r.total_savings) || 0,
+    }));
+
+    return {
+      day,
+      rows: formattedRows,
+      submitted,
+    };
+  });
+}
+
+
+/**
+ * Saves or updates a single member collection:
+ * Implements Rule 5 Versioning:
+ * - When saved 1st time, creates record with status='draft', is_latest=1
+ * - When edited from draft, marks old record as is_latest=0 (kept as audit trail) and inserts new row with status='draft', is_latest=1
+ */
+export async function collectSingle(dayId, { member_id, kisti_amount, savings_amount, amount, note, reason }, user) {
+  return await withTransaction(async (conn) => {
+    const [dayRows] = await conn.query(
+      'SELECT id, collect_date, status FROM collection_days WHERE id = ? FOR UPDATE',
+      [dayId]
+    );
+
+    if (dayRows.length === 0) {
+      const err = new Error('কালেকশন শিট খুঁজে পাওয়া যায়নি।');
+      err.status = 404;
+      throw err;
+    }
+
+    const day = dayRows[0];
+    if (day.status === 'confirmed') {
+      const err = new Error('এই দিনটির কালেকশন ইতিমধ্যে নিশ্চিত করা হয়েছে। পরিবর্তনের জন্য অ্যাডমিন সংশোধন (correction) ব্যবহার করুন।');
+      err.status = 409;
+      throw err;
+    }
+
+    if (user.role === 'collector') {
+      validateDateAccess(day.collect_date, user);
+    }
+    await assertCollectorOwnsMember(conn, member_id, user);
+
+    const parsedKisti = kisti_amount !== undefined && kisti_amount !== null && !isNaN(Number(kisti_amount))
+      ? Math.max(0, Number(kisti_amount))
+      : 0;
+    const parsedSavings = savings_amount !== undefined && savings_amount !== null && !isNaN(Number(savings_amount))
+      ? Math.max(0, Number(savings_amount))
+      : 0;
+    const finalAmount = amount !== undefined && amount !== null && !isNaN(Number(amount)) && Number(amount) !== 0 && parsedKisti === 0 && parsedSavings === 0
+      ? Math.max(0, Number(amount))
+      : (parsedKisti + parsedSavings);
+
+    // Check if an existing latest row exists
+    const [existing] = await conn.query(
+      'SELECT id FROM collections WHERE day_id = ? AND member_id = ? AND is_latest = 1 FOR UPDATE',
+      [dayId, member_id]
+    );
+
+    if (existing.length > 0 && user.role !== 'admin') {
+      const err = new Error('এই সদস্যের কালেকশন ইতিমধ্যে খসড়া হিসেবে জমা হয়েছে। পরিবর্তন শুধু অ্যাডমিন করতে পারবেন।');
+      err.status = 403;
+      throw err;
+    }
+
+    // Requirement 5: an edit keeps the old row as audit history and inserts a new draft version
+    const { id: newId, member } = await writeCollectionVersion(conn, {
+      dayId,
+      memberId: member_id,
+      kisti: parsedKisti,
+      savings: parsedSavings,
+      amount: finalAmount,
+      note: note || null,
+      status: 'draft',
+      reason,
+      userId: user.id,
+    });
+
+    // Retrieve inserted row with collector info
+    const [newRow] = await conn.query(
+      `SELECT c.*, u.name as collector_name, u.phone as collector_phone
+       FROM collections c
+       LEFT JOIN users u ON u.id = c.collected_by
+       WHERE c.id = ?`,
+      [newId]
+    );
+
+    return {
+      success: true,
+      message: `${member.name} এর কিস্তি ৳${parsedKisti} ও সঞ্চয় ৳${parsedSavings} (মোট ৳${finalAmount}) খসড়া হিসেবে সংরক্ষিত হয়েছে।`,
+      collection: newRow[0],
+    };
+  });
+}
+
+/**
+ * Returns revision history for a member on a specific collection day
+ */
+export async function getMemberCollectionHistory(dayId, memberId, user) {
+  await assertCollectorOwnsMember(pool, memberId, user);
+
+  const [rows] = await pool.query(
+    `SELECT
+       c.id, c.day_id, c.member_id,
+       c.expected_amount, c.expected_kisti, c.expected_savings,
+       c.kisti_amount, c.savings_amount, c.amount,
+       c.note, c.status, c.is_latest, c.ref_id, c.reason, c.created_at, c.updated_at,
+       u.id as collector_id, u.name as collector_name, u.phone as collector_phone,
+       cb.name as created_by_name, ub.id as updated_by_id, ub.name as updated_by_name
+     FROM collections c
+     LEFT JOIN users u ON u.id = c.collected_by
+     LEFT JOIN users cb ON cb.id = c.created_by
+     LEFT JOIN users ub ON ub.id = c.updated_by
+     WHERE c.day_id = ? AND c.member_id = ?
+     ORDER BY c.id DESC`,
+    [dayId, memberId]
+  );
+
+  return { history: rows };
+}
+
+/**
+ * Batch update collections (e.g. Save all drafts):
+ * Follows audit versioning logic.
  */
 export async function updateCollections(dayId, items, userId) {
   return await withTransaction(async (conn) => {
@@ -221,22 +626,37 @@ export async function updateCollections(dayId, items, userId) {
       throw err;
     }
 
-    // Update each collection item
     for (const item of items) {
-      await conn.query(
-        `UPDATE collections
-         SET amount = ?, note = ?, updated_by = ?
-         WHERE day_id = ? AND member_id = ?`,
-        [item.amount, item.note || null, userId, dayId, item.member_id]
-      );
+      const kisti = item.kisti_amount !== undefined && item.kisti_amount !== null && !isNaN(Number(item.kisti_amount))
+        ? Math.max(0, Number(item.kisti_amount))
+        : 0;
+      const savings = item.savings_amount !== undefined && item.savings_amount !== null && !isNaN(Number(item.savings_amount))
+        ? Math.max(0, Number(item.savings_amount))
+        : 0;
+      const total = item.amount !== undefined && item.amount !== null && !isNaN(Number(item.amount)) && Number(item.amount) !== 0 && kisti === 0 && savings === 0
+        ? Math.max(0, Number(item.amount))
+        : (kisti + savings);
+
+      // Insert new revision (old row kept as 'edited')
+      await writeCollectionVersion(conn, {
+        dayId,
+        memberId: item.member_id,
+        kisti,
+        savings,
+        amount: total,
+        note: item.note || null,
+        status: 'draft',
+        reason: item.reason,
+        userId,
+      });
     }
 
-    return { success: true };
+    return { success: true, message: 'খসড়া কালেকশন সংরক্ষিত হয়েছে।' };
   });
 }
 
 /**
- * Adds any active members who joined <= collect_date but are not in this day's sheet (Rule 3)
+ * Adds any active members who joined <= collect_date but are not in this day's sheet
  */
 export async function addNewMembers(dayId, userId) {
   return await withTransaction(async (conn) => {
@@ -259,11 +679,10 @@ export async function addNewMembers(dayId, userId) {
 
     const collectDate = dayRows[0].collect_date;
 
-    // Find missing members
     const [missingMembers] = await conn.query(
       `SELECT m.id, m.daily_amount FROM members m
        WHERE m.status = 'active' AND m.joined_at <= ?
-         AND m.id NOT IN (SELECT member_id FROM collections WHERE day_id = ?)`,
+         AND m.id NOT IN (SELECT member_id FROM collections WHERE day_id = ? AND is_latest = 1)`,
       [collectDate, dayId]
     );
 
@@ -271,36 +690,23 @@ export async function addNewMembers(dayId, userId) {
       return { added: 0, message: 'যুক্ত করার মতো কোনো নতুন সদস্য পাওয়া যায়নি।' };
     }
 
-    const values = missingMembers.map((m) => [
-      dayId,
-      m.id,
-      m.daily_amount || 0,
-      m.daily_amount || 0,
-      null,
-      userId,
-    ]);
-
-    await conn.query(
-      `INSERT INTO collections (day_id, member_id, expected_amount, amount, note, updated_by)
-       VALUES ?`,
-      [values]
-    );
-
     return {
       added: missingMembers.length,
-      message: `${missingMembers.length} জন নতুন সদস্য সফলভাবে শিটে যুক্ত করা হয়েছে।`,
+      message: `${missingMembers.length} জন নতুন সদস্য শিটে অন্তর্ভুক্ত করা হয়েছে।`,
     };
   });
 }
 
 /**
- * Confirms collection sheet: POST /api/days/:id/confirm (one transaction)
- * 1. SELECT day FOR UPDATE, verify status = 'draft'
- * 2. total = SUM(amount). UPDATE status='confirmed', total_amount, confirmed_by, confirmed_at=NOW()
- * 3. For each row with amount > 0: calculate member total (Rule 2), render SMS template, INSERT into sms_logs as pending
- * 4. COMMIT and return { total, smsQueued }
+ * Confirms collection sheet: POST /api/days/:id/confirm
+ * - Only admin confirms; there is one sheet per day covering all collectors
+ * - A confirmed day must be reopened before it can be confirmed again
+ * - For any members remaining without a collection, records 0 amount as unpaid
+ * - Updates latest records with status='submitted' (older drafts remain as audit history!)
+ * - Updates collection_days with status='confirmed', total_amount
+ * - Sends SMS notifications
  */
-export async function confirmDay(dayId, userId) {
+export async function confirmDay(dayId, user) {
   const result = await withTransaction(async (conn) => {
     const [dayRows] = await conn.query(
       'SELECT * FROM collection_days WHERE id = ? FOR UPDATE',
@@ -313,16 +719,55 @@ export async function confirmDay(dayId, userId) {
       throw err;
     }
 
+    if (user.role !== 'admin') {
+      const err = new Error('শুধুমাত্র অ্যাডমিন দিনের কালেকশন শিট নিশ্চিত করতে পারেন।');
+      err.status = 403;
+      throw err;
+    }
+
     const day = dayRows[0];
-    if (day.status !== 'draft') {
+    if (day.status === 'confirmed') {
       const err = new Error('এই দিনটির কালেকশন শিট ইতিমধ্যে নিশ্চিত করা হয়েছে।');
       err.status = 409;
       throw err;
     }
 
+    // Auto-record 0 amount for members who had no collection saved today
+    const [uncollectedMembers] = await conn.query(
+      `SELECT m.id, m.daily_amount, m.daily_kisti, m.daily_savings FROM members m
+       WHERE m.status = 'active' AND m.joined_at <= ?
+         AND m.id NOT IN (
+           SELECT member_id FROM collections WHERE day_id = ? AND is_latest = 1
+         )`,
+      [day.collect_date, dayId]
+    );
+
+    if (uncollectedMembers.length > 0) {
+      for (const m of uncollectedMembers) {
+        await conn.query(
+          `INSERT INTO collections (
+            day_id, member_id, expected_amount, expected_kisti, expected_savings,
+            kisti_amount, savings_amount, amount, note,
+            status, is_latest, collected_by, created_by, updated_by, created_at
+          ) VALUES (?, ?, ?, ?, ?, 0, 0, 0, 'অনুপস্থিত / দেননি', 'submitted', 1, ?, ?, ?, NOW())`,
+          [dayId, m.id, m.daily_amount || 0, m.daily_kisti || 0, m.daily_savings || 0, user.id, user.id, user.id]
+        );
+      }
+    }
+
+    // Update all active latest drafts for this day to submitted
+    await conn.query(
+      `UPDATE collections
+       SET status = 'submitted'
+       WHERE day_id = ? AND is_latest = 1 AND status = 'draft'`,
+      [dayId]
+    );
+
     // Compute sum of collected amounts
     const [sumRow] = await conn.query(
-      'SELECT COALESCE(SUM(amount), 0) as total FROM collections WHERE day_id = ?',
+      `SELECT COALESCE(SUM(amount), 0) as total 
+       FROM collections 
+       WHERE day_id = ? AND is_latest = 1 AND status = 'submitted'`,
       [dayId]
     );
     const totalAmount = Number(sumRow[0].total);
@@ -332,7 +777,7 @@ export async function confirmDay(dayId, userId) {
       `UPDATE collection_days
        SET status = 'confirmed', total_amount = ?, confirmed_by = ?, confirmed_at = NOW()
        WHERE id = ?`,
-      [totalAmount, userId, dayId]
+      [totalAmount, user.id, dayId]
     );
 
     // Read settings for SMS template
@@ -347,61 +792,94 @@ export async function confirmDay(dayId, userId) {
       `SELECT c.member_id, c.amount, m.name, m.phone
        FROM collections c
        JOIN members m ON m.id = c.member_id
-       WHERE c.day_id = ? AND c.amount > 0`,
+       WHERE c.day_id = ? AND c.amount > 0 AND c.is_latest = 1`,
       [dayId]
     );
 
     let smsQueued = 0;
 
     for (const row of paidRows) {
-      // Calculate member's new total (Rule 2)
-      // Since this day is now status='confirmed' inside the transaction, the SUM includes this day!
+      // Calculate member's new total
       const [totRow] = await conn.query(
         `SELECT COALESCE(SUM(c.amount), 0) as total
          FROM collections c
          JOIN collection_days d ON d.id = c.day_id
-         WHERE c.member_id = ? AND d.status = 'confirmed'`,
+         WHERE c.member_id = ? AND d.status = 'confirmed' AND c.is_latest = 1`,
         [row.member_id]
       );
       const memberTotal = Number(totRow[0].total);
 
-      // Render template
-      // {name}, আজ {date} ৳{amount} জমা হয়েছে। আপনার মোট জমা ৳{total}। -{org}
       const message = template
         .replace('{name}', row.name)
-        .replace('{date}', day.collect_date)
+        .replace('{date}', dayjs(day.collect_date).format('DD/MM/YYYY'))
         .replace('{amount}', Math.round(row.amount))
         .replace('{total}', Math.round(memberTotal))
         .replace('{org}', orgName);
 
-      await conn.query(
-        `INSERT INTO sms_logs (member_id, phone, message, status, attempts, next_try_at, day_id)
-         VALUES (?, ?, ?, 'pending', 0, NOW(), ?)`,
-        [row.member_id, row.phone, message, dayId]
+      const [existingSms] = await conn.query(
+        'SELECT id FROM sms_logs WHERE day_id = ? AND member_id = ?',
+        [dayId, row.member_id]
       );
 
-      smsQueued++;
+      if (existingSms.length === 0) {
+        await conn.query(
+          `INSERT INTO sms_logs (member_id, phone, message, status, day_id)
+           VALUES (?, ?, ?, 'pending', ?)`,
+          [row.member_id, row.phone, message, dayId]
+        );
+        smsQueued++;
+      }
     }
 
     return {
       total: totalAmount,
       smsQueued,
-      message: 'কালেকশন শিট সফলভাবে নিশ্চিত করা হয়েছে।',
+      message: `কালেকশন শিট সফলভাবে নিশ্চিত করা হয়েছে। মোট কালেকশন: ৳${totalAmount}।`,
     };
   });
 
-  // Trigger worker to process newly queued SMS immediately
   triggerSmsWorkerNow();
-
   return result;
 }
 
 /**
- * Corrects a confirmed collection row: POST /api/collections/:id/correct (Admin only, one transaction)
- * Rule 5: A confirmed day is read-only. Only an admin can correct one row:
- * insert into collection_corrections (old, new, reason), update amount, queue correction SMS with new total.
+ * Re-opens a confirmed day: POST /api/days/:id/reopen (Admin only)
  */
-export async function correctCollection(collectionId, newAmount, reason, userId) {
+export async function reopenDay(dayId, user) {
+  return await withTransaction(async (conn) => {
+    const [dayRows] = await conn.query(
+      'SELECT * FROM collection_days WHERE id = ? FOR UPDATE',
+      [dayId]
+    );
+
+    if (dayRows.length === 0) {
+      const err = new Error('কালেকশন শিট পাওয়া যায়নি।');
+      err.status = 404;
+      throw err;
+    }
+
+    await conn.query(
+      `UPDATE collection_days
+       SET status = 'draft', confirmed_by = NULL, confirmed_at = NULL
+       WHERE id = ?`,
+      [dayId]
+    );
+
+    await conn.query(
+      `UPDATE collections
+       SET status = 'draft'
+       WHERE day_id = ? AND is_latest = 1`,
+      [dayId]
+    );
+
+    return { success: true, message: 'কালেকশন শিট পুনরায় খসড়া (ড্রাফট) করা হয়েছে।' };
+  });
+}
+
+/**
+ * Corrects a confirmed collection row: POST /api/collections/:id/correct (Admin only)
+ */
+export async function correctCollection(collectionId, { kisti_amount, savings_amount }, reason, userId) {
   return await withTransaction(async (conn) => {
     const [colRows] = await conn.query(
       `SELECT
@@ -431,33 +909,48 @@ export async function correctCollection(collectionId, newAmount, reason, userId)
       throw err;
     }
 
-    const oldAmount = Number(col.amount);
-    const parsedNewAmount = Number(newAmount);
-
-    if (isNaN(parsedNewAmount) || parsedNewAmount < 0) {
-      const err = new Error('সংশোধিত পরিমাণ অবশ্যই ০ বা তার বেশি বৈধ সংখ্যা হতে হবে।');
-      err.status = 400;
+    if (col.is_latest !== 1) {
+      const err = new Error('এটি পুরোনো রেকর্ড। শুধু সর্বশেষ রেকর্ড সংশোধন করা যায়।');
+      err.status = 409;
       throw err;
     }
 
-    // 1. Insert into collection_corrections
+    const oldAmount = Number(col.amount);
+    const newKisti = Number(kisti_amount);
+    const newSav = Number(savings_amount);
+
+    if (isNaN(newKisti) || newKisti < 0 || isNaN(newSav) || newSav < 0) {
+      const err = new Error('কিস্তি ও সঞ্চয় অবশ্যই ০ বা তার বেশি বৈধ সংখ্যা হতে হবে।');
+      err.status = 400;
+      throw err;
+    }
+    const parsedNewAmount = newKisti + newSav;
+
+    // 1. Insert into collection_corrections (day report lists corrections from here)
     await conn.query(
       `INSERT INTO collection_corrections (collection_id, old_amount, new_amount, reason, corrected_by)
        VALUES (?, ?, ?, ?, ?)`,
       [collectionId, oldAmount, parsedNewAmount, reason, userId]
     );
 
-    // 2. Update collections amount
-    await conn.query(
-      `UPDATE collections
-       SET amount = ?, updated_by = ?
-       WHERE id = ?`,
-      [parsedNewAmount, userId, collectionId]
-    );
+    // 2–3. Old row → 'edited', new submitted row with kisti & savings kept separately
+    await writeCollectionVersion(conn, {
+      dayId: col.day_id,
+      memberId: col.member_id,
+      kisti: newKisti,
+      savings: newSav,
+      amount: parsedNewAmount,
+      note: col.note,
+      status: 'submitted',
+      reason,
+      userId,
+    });
 
-    // 3. Update collection_days total_amount
+    // 4. Update collection_days total_amount
     const [newTotalRow] = await conn.query(
-      'SELECT COALESCE(SUM(amount), 0) as total FROM collections WHERE day_id = ?',
+      `SELECT COALESCE(SUM(amount), 0) as total 
+       FROM collections 
+       WHERE day_id = ? AND is_latest = 1 AND status = 'submitted'`,
       [col.day_id]
     );
     await conn.query(
@@ -465,20 +958,20 @@ export async function correctCollection(collectionId, newAmount, reason, userId)
       [Number(newTotalRow[0].total), col.day_id]
     );
 
-    // 4. Calculate member's new total savings (Rule 2)
+    // 5. Calculate member's new total savings
     const [totRow] = await conn.query(
       `SELECT COALESCE(SUM(c.amount), 0) as total
        FROM collections c
        JOIN collection_days d ON d.id = c.day_id
-       WHERE c.member_id = ? AND d.status = 'confirmed'`,
+       WHERE c.member_id = ? AND d.status = 'confirmed' AND c.is_latest = 1`,
       [col.member_id]
     );
     const updatedMemberTotal = Number(totRow[0].total);
 
-    // 5. Queue correction SMS
+    // 6. Queue correction SMS
     const settings = await getSettingsMap(conn);
     const orgName = settings.org_short || settings.org_name || 'সবুজ বাংলা';
-    const correctionMessage = `${col.member_name}, আপনার ${col.collect_date} তারিখের জমার পরিমাণ সংশোধন করে ৳${Math.round(parsedNewAmount)} করা হয়েছে। বর্তমান মোট জমা ৳${Math.round(updatedMemberTotal)}। -${orgName}`;
+    const correctionMessage = `${col.member_name}, আপনার ${dayjs(col.collect_date).format('DD/MM/YYYY')} তারিখের জমা সংশোধন করে কিস্তি ৳${Math.round(newKisti)} ও সঞ্চয় ৳${Math.round(newSav)} করা হয়েছে। বর্তমান মোট জমা ৳${Math.round(updatedMemberTotal)}। -${orgName}`;
 
     await conn.query(
       `INSERT INTO sms_logs (member_id, phone, message, status, attempts, next_try_at, day_id)
@@ -490,6 +983,8 @@ export async function correctCollection(collectionId, newAmount, reason, userId)
       success: true,
       oldAmount,
       newAmount: parsedNewAmount,
+      kistiAmount: newKisti,
+      savingsAmount: newSav,
       memberTotal: updatedMemberTotal,
       message: 'কালেকশন সফলভাবে সংশোধন করা হয়েছে এবং সংশোধিত SMS কিউতে যুক্ত করা হয়েছে।',
     };

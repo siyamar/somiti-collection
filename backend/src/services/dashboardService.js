@@ -29,7 +29,7 @@ export async function getDashboardData(dateStr) {
   let paidMembersCount = 0;
   if (day) {
     const [paidRow] = await pool.query(
-      `SELECT COUNT(*) as count FROM collections WHERE day_id = ? AND amount > 0`,
+      `SELECT COUNT(*) as count FROM collections WHERE day_id = ? AND amount > 0 AND is_latest = 1`,
       [day.id]
     );
     paidMembersCount = Number(paidRow[0]?.count || 0);
@@ -43,7 +43,7 @@ export async function getDashboardData(dateStr) {
             AND (t.last_paid IS NULL OR d.collect_date > t.last_paid)) AS missed_days
       FROM (SELECT m.id, m.name, m.member_code, m.phone, m.area, m.joined_at,
               (SELECT MAX(d.collect_date) FROM collections c JOIN collection_days d ON d.id=c.day_id
-                WHERE c.member_id=m.id AND c.amount>0 AND d.status='confirmed') AS last_paid
+                WHERE c.member_id=m.id AND c.amount>0 AND d.status='confirmed' AND c.is_latest = 1) AS last_paid
             FROM members m WHERE m.status='active') t
     ) x WHERE missed_days >= 3`,
     []
@@ -118,7 +118,7 @@ export async function getDashboardData(dateStr) {
        m.daily_amount,
        COALESCE(c.amount, 0) as paid_today
      FROM members m
-     LEFT JOIN collections c ON c.member_id = m.id AND c.day_id = ?
+     LEFT JOIN collections c ON c.member_id = m.id AND c.day_id = ? AND c.is_latest = 1
      WHERE m.status = 'active'
        AND m.joined_at <= ?
        AND (c.amount IS NULL OR c.amount = 0)

@@ -70,14 +70,17 @@ async function seedAdmin() {
     const passwordHash = await bcrypt.hash(password, 10);
 
     const [result] = await connection.execute(
-      `INSERT INTO users (name, phone, password_hash, role, is_active, must_change_password)
-       VALUES (?, ?, ?, 'admin', 1, 0)
+      `INSERT INTO users (name, phone, password_hash, role, is_active, must_change_password, password_changed_at)
+       VALUES (?, ?, ?, 'admin', 1, 0, NOW())
        ON DUPLICATE KEY UPDATE
          name = VALUES(name),
          password_hash = VALUES(password_hash),
          role = 'admin',
          is_active = 1,
          must_change_password = 0,
+         password_changed_at = NOW(),
+         failed_login_count = 0,
+         locked_until = NULL,
          token_version = token_version + 1`,
       [name, phone, passwordHash]
     );

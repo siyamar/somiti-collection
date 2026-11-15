@@ -25,9 +25,13 @@ export const resetPasswordSchema = z.object({
  */
 export async function getUsers(req, res) {
   const [rows] = await pool.query(
-    `SELECT id, name, phone, role, is_active, must_change_password, token_version, last_login_at, created_at
-     FROM users
-     ORDER BY id ASC`
+    `SELECT u.id, u.name, u.phone, u.role, u.is_active, u.must_change_password, u.token_version,
+            u.last_login_at, u.last_login_ip, u.password_changed_at, u.failed_login_count,
+            IF(u.locked_until > NOW(), u.locked_until, NULL) AS locked_until,
+            u.created_at, u.updated_at, u.created_by, cb.name AS created_by_name
+     FROM users u
+     LEFT JOIN users cb ON cb.id = u.created_by
+     ORDER BY u.id ASC`
   );
 
   return res.json({
@@ -37,6 +41,20 @@ export async function getUsers(req, res) {
       must_change_password: Boolean(u.must_change_password),
     })),
   });
+}
+
+/**
+ * GET /api/users/collectors
+ */
+export async function getCollectors(req, res) {
+  const [rows] = await pool.query(
+    `SELECT id, name, phone, role
+     FROM users
+     WHERE is_active = 1 AND role = 'collector'
+     ORDER BY name ASC`
+  );
+
+  return res.json({ collectors: rows });
 }
 
 /**
@@ -58,9 +76,10 @@ export async function createUser(req, res) {
   const passwordHash = await bcrypt.hash(password, 10);
 
   const [result] = await pool.query(
-    `INSERT INTO users (name, phone, password_hash, role, is_active, must_change_password, token_version)
-     VALUES (?, ?, ?, ?, 1, 1, 0)`,
-    [name, phone, passwordHash, role]
+    `INSERT INTO users (name, phone, password_hash, role, is_active, must_change_password, token_version,
+                        password_changed_at, created_by)
+     VALUES (?, ?, ?, ?, 1, 1, 0, NOW(), ?)`,
+    [name, phone, passwordHash, role, req.user.id]
   );
 
   return res.status(201).json({
@@ -146,7 +165,8 @@ export async function resetPassword(req, res) {
   // Increment token_version so any active sessions of this user are invalidated
   await pool.query(
     `UPDATE users
-     SET password_hash = ?, must_change_password = 1, token_version = token_version + 1
+     SET password_hash = ?, must_change_password = 1, token_version = token_version + 1,
+         password_changed_at = NOW(), failed_login_count = 0, locked_until = NULL
      WHERE id = ?`,
     [passwordHash, userId]
   );
@@ -154,5 +174,30 @@ export async function resetPassword(req, res) {
   return res.json({
     ok: true,
     message: 'পাসওয়ার্ড সফলভাবে রিসেট করা হয়েছে। ব্যবহারকারীকে পরবর্তী লগইনে পাসওয়ার্ড পরিবর্তন করতে হবে।',
+  });
+}
+
+/**
+ * POST /api/users/:id/unlock
+ * ভুল পাসওয়ার্ডের কারণে লক হওয়া অ্যাকাউন্ট এডমিন খুলে দেন (পাসওয়ার্ড বদলায় না)
+ */
+export async function unlockUser(req, res) {
+  const userId = parseInt(req.params.id, 10);
+
+  const [result] = await pool.query(
+    'UPDATE users SET failed_login_count = 0, locked_until = NULL WHERE id = ?',
+    [userId]
+  );
+  if (result.affectedRows === 0) {
+    return res.status(404).json({
+      error: {
+        message: 'ব্যবহারকারী খুঁজে পাওয়া যায়নি।',
+      },
+    });
+  }
+
+  return res.json({
+    ok: true,
+    message: 'অ্যাকাউন্টের লক খুলে দেওয়া হয়েছে।',
   });
 }

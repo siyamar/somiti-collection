@@ -59,13 +59,14 @@ export async function createMember(memberData, createdBy) {
     }
 
     const memberCode = await getNextMemberCode(conn);
+    const collectorId = memberData.collector_id !== undefined ? (memberData.collector_id || null) : (createdBy || null);
 
     const [result] = await conn.query(
       `INSERT INTO members (
         member_code, name, phone, nid, area, address,
         nominee_name, nominee_phone, daily_amount, photo_path,
-        status, joined_at, created_by
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)`,
+        status, joined_at, collector_id, created_by
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)`,
       [
         memberCode,
         memberData.name,
@@ -78,6 +79,7 @@ export async function createMember(memberData, createdBy) {
         memberData.daily_amount || 0,
         memberData.photo_path || null,
         memberData.joined_at,
+        collectorId,
         createdBy,
       ]
     );
@@ -86,6 +88,7 @@ export async function createMember(memberData, createdBy) {
       id: result.insertId,
       member_code: memberCode,
       ...memberData,
+      collector_id: collectorId,
       status: 'active',
       created_by: createdBy,
     };
@@ -95,7 +98,7 @@ export async function createMember(memberData, createdBy) {
 /**
  * Retrieves members with search, filters, pagination and calculated total savings
  */
-export async function getMembers({ q, area, status, page = 1, limit = 15 }) {
+export async function getMembers({ q, area, status, collector_id, page = 1, limit = 15, user }) {
   const offset = (Math.max(1, parseInt(page, 10)) - 1) * parseInt(limit, 10);
   const conditions = [];
   const params = [];
@@ -114,6 +117,14 @@ export async function getMembers({ q, area, status, page = 1, limit = 15 }) {
   if (status && status !== 'all') {
     conditions.push('m.status = ?');
     params.push(status);
+  }
+
+  if (user?.role === 'collector') {
+    conditions.push('(m.collector_id = ? OR m.collector_id IS NULL)');
+    params.push(user.id);
+  } else if (collector_id) {
+    conditions.push('m.collector_id = ?');
+    params.push(collector_id);
   }
 
   const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
@@ -141,22 +152,25 @@ export async function getMembers({ q, area, status, page = 1, limit = 15 }) {
       m.photo_path,
       m.status,
       m.joined_at,
+      m.collector_id,
+      u_col.name AS collector_name,
       m.created_at,
       u.name AS creator_name,
       (
         SELECT COALESCE(SUM(c.amount), 0)
         FROM collections c
         JOIN collection_days d ON d.id = c.day_id
-        WHERE c.member_id = m.id AND d.status = 'confirmed'
+        WHERE c.member_id = m.id AND d.status = 'confirmed' AND c.is_latest = 1
       ) AS total_savings,
       (
         SELECT MAX(d.collect_date)
         FROM collections c
         JOIN collection_days d ON d.id = c.day_id
-        WHERE c.member_id = m.id AND c.amount > 0 AND d.status = 'confirmed'
+        WHERE c.member_id = m.id AND c.amount > 0 AND d.status = 'confirmed' AND c.is_latest = 1
       ) AS last_paid_date
     FROM members m
     LEFT JOIN users u ON u.id = m.created_by
+    LEFT JOIN users u_col ON u_col.id = m.collector_id
     ${whereClause}
     ORDER BY m.id DESC
     LIMIT ? OFFSET ?
@@ -197,26 +211,28 @@ export async function getMemberById(id) {
     SELECT
       m.*,
       u.name AS creator_name,
+      u_col.name AS collector_name,
       (
         SELECT COALESCE(SUM(c.amount), 0)
         FROM collections c
         JOIN collection_days d ON d.id = c.day_id
-        WHERE c.member_id = m.id AND d.status = 'confirmed'
+        WHERE c.member_id = m.id AND d.status = 'confirmed' AND c.is_latest = 1
       ) AS total_savings,
       (
         SELECT COUNT(*)
         FROM collections c
         JOIN collection_days d ON d.id = c.day_id
-        WHERE c.member_id = m.id AND c.amount > 0 AND d.status = 'confirmed'
+        WHERE c.member_id = m.id AND c.amount > 0 AND d.status = 'confirmed' AND c.is_latest = 1
       ) AS total_paid_days,
       (
         SELECT MAX(d.collect_date)
         FROM collections c
         JOIN collection_days d ON d.id = c.day_id
-        WHERE c.member_id = m.id AND c.amount > 0 AND d.status = 'confirmed'
+        WHERE c.member_id = m.id AND c.amount > 0 AND d.status = 'confirmed' AND c.is_latest = 1
       ) AS last_paid_date
     FROM members m
     LEFT JOIN users u ON u.id = m.created_by
+    LEFT JOIN users u_col ON u_col.id = m.collector_id
     WHERE m.id = ?
   `;
 
@@ -262,6 +278,8 @@ export async function updateMember(id, data) {
     }
   }
 
+  const newCollectorId = data.collector_id !== undefined ? (data.collector_id || null) : member.collector_id;
+
   await pool.query(
     `UPDATE members SET
       name = ?,
@@ -273,7 +291,8 @@ export async function updateMember(id, data) {
       nominee_phone = ?,
       daily_amount = ?,
       photo_path = COALESCE(?, photo_path),
-      joined_at = ?
+      joined_at = ?,
+      collector_id = ?
     WHERE id = ?`,
     [
       data.name,
@@ -286,6 +305,7 @@ export async function updateMember(id, data) {
       data.daily_amount,
       data.photo_path || null,
       data.joined_at,
+      newCollectorId,
       id,
     ]
   );
@@ -340,15 +360,27 @@ export async function getMemberTransactions(memberId, from, to) {
         d.collect_date,
         c.id AS collection_id,
         c.expected_amount,
+        c.expected_kisti,
+        c.expected_savings,
+        c.kisti_amount,
+        c.savings_amount,
         c.amount,
         c.note,
+        c.reason,
         c.updated_at,
         SUM(c.amount) OVER (
           ORDER BY d.collect_date ASC, c.id ASC
-        ) AS running_total
+        ) AS running_total,
+        SUM(c.kisti_amount) OVER (
+          ORDER BY d.collect_date ASC, c.id ASC
+        ) AS running_kisti,
+        SUM(c.savings_amount) OVER (
+          ORDER BY d.collect_date ASC, c.id ASC
+        ) AS running_savings
       FROM collections c
       JOIN collection_days d ON d.id = c.day_id
-      WHERE c.member_id = ? AND d.status = 'confirmed'
+      -- শুধু সর্বশেষ ভার্সন; বদলানো পুরোনো সারি (is_latest = 0) হিসাবে আসবে না
+      WHERE c.member_id = ? AND d.status = 'confirmed' AND c.is_latest = 1
     ) t
     ${from || to ? `WHERE ${from ? 't.collect_date >= ?' : ''} ${from && to ? 'AND' : ''} ${to ? 't.collect_date <= ?' : ''}` : ''}
     ORDER BY t.collect_date DESC, t.collection_id DESC

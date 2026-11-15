@@ -10,14 +10,16 @@ export default function CorrectionModal({
   date,
   onSuccess,
 }) {
-  const [newAmount, setNewAmount] = useState('');
+  const [newKisti, setNewKisti] = useState('');
+  const [newSavings, setNewSavings] = useState('');
   const [reason, setReason] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
     if (collection) {
-      setNewAmount(String(collection.amount ?? ''));
+      setNewKisti(String(collection.kisti_amount ?? ''));
+      setNewSavings(String(collection.savings_amount ?? ''));
       setReason('');
       setError('');
     }
@@ -26,7 +28,9 @@ export default function CorrectionModal({
   if (!isOpen || !collection) return null;
 
   const currentAmount = Number(collection.amount) || 0;
-  const parsedNew = Number(newAmount) || 0;
+  const parsedKisti = Number(newKisti) || 0;
+  const parsedSavings = Number(newSavings) || 0;
+  const parsedNew = parsedKisti + parsedSavings;
   const currentTotal = Number(collection.total_savings) || 0;
   // Calculated new total: (currentTotal - currentAmount) + parsedNew
   const newEstimatedTotal = Math.max(0, currentTotal - currentAmount + parsedNew);
@@ -35,8 +39,8 @@ export default function CorrectionModal({
     e.preventDefault();
     setError('');
 
-    if (newAmount === '' || isNaN(parsedNew) || parsedNew < 0) {
-      setError('সংশোধিত পরিমাণ অবশ্যই ০ বা তার বেশি বৈধ সংখ্যা হতে হবে।');
+    if (newKisti === '' || newSavings === '' || parsedKisti < 0 || parsedSavings < 0) {
+      setError('কিস্তি ও সঞ্চয় দুটোই ০ বা তার বেশি বৈধ সংখ্যা হতে হবে।');
       return;
     }
 
@@ -48,7 +52,8 @@ export default function CorrectionModal({
     setLoading(true);
     try {
       const res = await api.post(`/collections/${collection.id}/correct`, {
-        new_amount: parsedNew,
+        kisti_amount: parsedKisti,
+        savings_amount: parsedSavings,
         reason: reason.trim(),
       });
       onSuccess?.(res.data);
@@ -110,27 +115,54 @@ export default function CorrectionModal({
             <span className="text-base font-bold font-mono-num text-brick block">
               {formatCurrency(currentAmount)}
             </span>
+            <span className="text-[11px] text-ink-muted block">
+              কিস্তি {formatCurrency(collection.kisti_amount ?? 0)} · সঞ্চয় {formatCurrency(collection.savings_amount ?? 0)}
+            </span>
           </div>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-xs font-semibold text-ink mb-1.5">
-              নতুন সংশোধিত পরিমাণ (৳) <span className="text-brick">*</span>
-            </label>
-            <div className="relative">
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted text-sm font-semibold">৳</span>
-              <input
-                type="number"
-                min="0"
-                step="1"
-                required
-                value={newAmount}
-                onChange={(e) => setNewAmount(e.target.value)}
-                placeholder="যেমন: ২০০"
-                className="w-full pl-8 pr-3 py-2 bg-white border border-line rounded-btn text-sm font-mono-num text-ink focus:outline-none focus:border-forest focus:ring-1 focus:ring-forest"
-              />
+          {/* কিস্তি ও সঞ্চয় আলাদা সংশোধন */}
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-ink mb-1.5">
+                নতুন কিস্তি (৳) <span className="text-brick">*</span>
+              </label>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted text-sm font-semibold">৳</span>
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  required
+                  value={newKisti}
+                  onChange={(e) => setNewKisti(e.target.value)}
+                  placeholder="যেমন: ১৫০"
+                  className="w-full pl-8 pr-3 py-2 bg-white border border-line rounded-btn text-sm font-mono-num text-ink focus:outline-none focus:border-forest focus:ring-1 focus:ring-forest"
+                />
+              </div>
             </div>
+            <div>
+              <label className="block text-xs font-semibold text-ink mb-1.5">
+                নতুন সঞ্চয় (৳) <span className="text-brick">*</span>
+              </label>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted text-sm font-semibold">৳</span>
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  required
+                  value={newSavings}
+                  onChange={(e) => setNewSavings(e.target.value)}
+                  placeholder="যেমন: ৫০"
+                  className="w-full pl-8 pr-3 py-2 bg-white border border-line rounded-btn text-sm font-mono-num text-ink focus:outline-none focus:border-forest focus:ring-1 focus:ring-forest"
+                />
+              </div>
+            </div>
+          </div>
+          <div className="text-xs text-ink-muted -mt-1">
+            নতুন মোট: <strong className="text-ink font-mono-num">{formatCurrency(parsedNew)}</strong>
           </div>
 
           <div>
@@ -154,7 +186,7 @@ export default function CorrectionModal({
               <span>সদস্যকে পাঠানো সংশোধন SMS-এর প্রিভিউ:</span>
             </span>
             <div className="p-2.5 bg-white border border-line rounded-md text-xs font-sans text-ink leading-relaxed">
-              <strong>{collection.member_name}</strong>, আপনার {date} তারিখের জমার পরিমাণ সংশোধন করে ৳{toBanglaDigits(parsedNew)} করা হয়েছে। বর্তমান মোট জমা ৳{toBanglaDigits(newEstimatedTotal)}। -সবুজ বাংলা
+              <strong>{collection.member_name}</strong>, আপনার {date} তারিখের জমা সংশোধন করে কিস্তি ৳{toBanglaDigits(parsedKisti)} ও সঞ্চয় ৳{toBanglaDigits(parsedSavings)} করা হয়েছে। বর্তমান মোট জমা ৳{toBanglaDigits(newEstimatedTotal)}। -সবুজ বাংলা
             </div>
           </div>
 

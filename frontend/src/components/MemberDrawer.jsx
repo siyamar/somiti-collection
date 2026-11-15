@@ -26,6 +26,8 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
   const [isCustomArea, setIsCustomArea] = useState(false);
   const [joinedAt, setJoinedAt] = useState('');
   const [dailyAmount, setDailyAmount] = useState('50');
+  const [collectorId, setCollectorId] = useState('');
+  const [collectors, setCollectors] = useState([]);
 
   const [photoFile, setPhotoFile] = useState(null);
   const [photoPreview, setPhotoPreview] = useState(null);
@@ -33,6 +35,19 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+
+  // Load collectors list
+  useEffect(() => {
+    const fetchCollectors = async () => {
+      try {
+        const res = await api.get('/users/collectors');
+        setCollectors(res.data.collectors || []);
+      } catch (err) {
+        console.error('Failed to load collectors', err);
+      }
+    };
+    fetchCollectors();
+  }, []);
 
   // Populate data when editing
   useEffect(() => {
@@ -42,6 +57,7 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
       setNid(member.nid || '');
       setArea(member.area || '');
       setDailyAmount(String(member.daily_amount || '50'));
+      setCollectorId(member.collector_id ? String(member.collector_id) : '');
       setJoinedAt(member.joined_at ? member.joined_at.split('T')[0] : '');
       setNomineeName(member.nominee_name || '');
       setNomineePhone(member.nominee_phone || '');
@@ -85,6 +101,7 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
     setIsCustomArea(false);
     setNewAreaInput('');
     setDailyAmount('50');
+    setCollectorId('');
     setPhotoFile(null);
     setPhotoPreview(null);
     setError('');
@@ -142,6 +159,7 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
     if (nomineePhone.trim()) formData.append('nominee_phone', nomineePhone.trim());
     formData.append('daily_amount', dailyAmount || '0');
     formData.append('joined_at', joinedAt);
+    if (collectorId) formData.append('collector_id', collectorId);
 
     if (photoFile) {
       formData.append('photo', photoFile);
@@ -519,6 +537,24 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
                         className="w-full h-input pl-8 pr-3 bg-paper border border-line rounded-input text-sm font-mono-num font-semibold text-forest focus:outline-none focus:border-forest"
                       />
                     </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-ink-light mb-1">
+                      দায়িত্বপ্রাপ্ত মাঠকর্মী
+                    </label>
+                    <select
+                      value={collectorId}
+                      onChange={(e) => setCollectorId(e.target.value)}
+                      className="w-full h-input px-3 bg-paper border border-line rounded-input text-sm text-ink focus:outline-none focus:border-forest cursor-pointer"
+                    >
+                      <option value="">মাঠকর্মী নির্ধারণ করুন (ঐচ্ছিক)...</option>
+                      {collectors.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name} (ID: #{c.id})
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 </div>
               </div>

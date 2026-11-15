@@ -7,8 +7,17 @@ CREATE TABLE IF NOT EXISTS users (
   is_active TINYINT(1) NOT NULL DEFAULT 1,
   must_change_password TINYINT(1) NOT NULL DEFAULT 1,
   token_version INT UNSIGNED NOT NULL DEFAULT 0,
+  -- পরপর ভুল পাসওয়ার্ডের সংখ্যা; ৫ বার হলে locked_until পর্যন্ত লক থাকে
+  failed_login_count TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  locked_until DATETIME NULL,
   last_login_at DATETIME NULL,
-  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+  last_login_ip VARCHAR(45) NULL,
+  password_changed_at DATETIME NULL,
+  -- কোন এডমিন এই ইউজার তৈরি করেছেন (seed/প্রথম এডমিনের ক্ষেত্রে NULL)
+  created_by INT UNSIGNED NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS members (
@@ -21,15 +30,20 @@ CREATE TABLE IF NOT EXISTS members (
   address VARCHAR(255) NULL,
   nominee_name VARCHAR(100) NULL,
   nominee_phone VARCHAR(11) NULL,
+  daily_kisti DECIMAL(12,2) NOT NULL DEFAULT 0,
+  daily_savings DECIMAL(12,2) NOT NULL DEFAULT 0,
   daily_amount DECIMAL(12,2) NOT NULL DEFAULT 0,
   photo_path VARCHAR(255) NULL,
   status ENUM('active','inactive') NOT NULL DEFAULT 'active',
   joined_at DATE NOT NULL,
+  collector_id INT UNSIGNED NULL,
   created_by INT UNSIGNED NOT NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (collector_id) REFERENCES users(id) ON DELETE SET NULL,
   FOREIGN KEY (created_by) REFERENCES users(id),
   INDEX idx_members_area (area, status),
+  INDEX idx_members_collector (collector_id),
   INDEX idx_members_phone (phone)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -51,15 +65,34 @@ CREATE TABLE IF NOT EXISTS collections (
   day_id INT UNSIGNED NOT NULL,
   member_id INT UNSIGNED NOT NULL,
   expected_amount DECIMAL(12,2) NOT NULL DEFAULT 0,
+  kisti_amount DECIMAL(12,2) NOT NULL DEFAULT 0,
+  savings_amount DECIMAL(12,2) NOT NULL DEFAULT 0,
+  expected_kisti DECIMAL(12,2) NOT NULL DEFAULT 0,
+  expected_savings DECIMAL(12,2) NOT NULL DEFAULT 0,
   amount DECIMAL(12,2) NOT NULL DEFAULT 0,
   note VARCHAR(255) NULL,
+  -- draft → submitted (ফাইনাল সাবমিট); বদলানো হলে পুরোনো সারি 'edited' + is_latest = 0
+  status VARCHAR(30) NOT NULL DEFAULT 'draft',
+  is_latest TINYINT(1) NOT NULL DEFAULT 1,
+  -- ref_id: এই সারি কোন আগের সারিকে বদলে এসেছে; reason: কেন বদলানো হয়েছে
+  ref_id INT UNSIGNED NULL,
+  reason VARCHAR(255) NULL,
+  collected_by INT UNSIGNED NULL,
+  -- created_by/created_at: মূল মাঠকর্মী ও প্রথম জমার সময় (এডিটেও বদলায় না)
+  created_by INT UNSIGNED NULL,
   updated_by INT UNSIGNED NULL,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  UNIQUE KEY uq_day_member (day_id, member_id),
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (day_id) REFERENCES collection_days(id) ON DELETE CASCADE,
   FOREIGN KEY (member_id) REFERENCES members(id),
+  FOREIGN KEY (ref_id) REFERENCES collections(id),
+  FOREIGN KEY (collected_by) REFERENCES users(id) ON DELETE SET NULL,
+  FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL,
   FOREIGN KEY (updated_by) REFERENCES users(id),
+  INDEX idx_coll_day (day_id),
   INDEX idx_coll_member (member_id),
+  INDEX idx_coll_day_member_latest (day_id, member_id, is_latest),
+  INDEX idx_coll_collected_by (collected_by),
   CHECK (amount >= 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

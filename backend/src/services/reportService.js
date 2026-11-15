@@ -30,14 +30,22 @@ export async function getDailyReport({ date, format = 'json' }) {
   const day = dayRows[0] || null;
 
   let items = [];
+  let editedRecords = [];
   if (day) {
     const [rows] = await pool.query(
       `SELECT
          c.id as collection_id,
          c.member_id,
          c.expected_amount,
+         c.expected_kisti,
+         c.expected_savings,
+         c.kisti_amount,
+         c.savings_amount,
          c.amount,
          c.note,
+         c.status,
+         c.collected_by,
+         u_col.name as collector_name,
          m.name as member_name,
          m.member_code,
          m.phone as member_phone,
@@ -46,15 +54,56 @@ export async function getDailyReport({ date, format = 'json' }) {
            SELECT COALESCE(SUM(col.amount), 0)
            FROM collections col
            JOIN collection_days cd ON cd.id = col.day_id
-           WHERE col.member_id = m.id AND cd.status = 'confirmed'
-         ) AS total_savings
+           WHERE col.member_id = m.id AND cd.status = 'confirmed' AND col.is_latest = 1
+         ) AS total_savings,
+         (
+           SELECT COALESCE(SUM(col.kisti_amount), 0)
+           FROM collections col
+           JOIN collection_days cd ON cd.id = col.day_id
+           WHERE col.member_id = m.id AND cd.status = 'confirmed' AND col.is_latest = 1
+         ) AS total_kisti_paid,
+         (
+           SELECT COALESCE(SUM(col.savings_amount), 0)
+           FROM collections col
+           JOIN collection_days cd ON cd.id = col.day_id
+           WHERE col.member_id = m.id AND cd.status = 'confirmed' AND col.is_latest = 1
+         ) AS total_savings_paid
        FROM collections c
        JOIN members m ON m.id = c.member_id
-       WHERE c.day_id = ?
+       LEFT JOIN users u_col ON u_col.id = c.collected_by
+       WHERE c.day_id = ? AND c.is_latest = 1
        ORDER BY m.id ASC`,
       [day.id]
     );
     items = rows;
+
+    const [editedRows] = await pool.query(
+      `SELECT
+         c.id as collection_id,
+         c.member_id,
+         c.expected_amount,
+         c.expected_kisti,
+         c.expected_savings,
+         c.kisti_amount,
+         c.savings_amount,
+         c.amount,
+         c.note,
+         c.status,
+         c.created_at,
+         c.collected_by,
+         u_col.name as collector_name,
+         m.name as member_name,
+         m.member_code,
+         m.phone as member_phone,
+         m.area
+       FROM collections c
+       JOIN members m ON m.id = c.member_id
+       LEFT JOIN users u_col ON u_col.id = c.collected_by
+       WHERE c.day_id = ? AND c.status = 'edited'
+       ORDER BY c.id DESC`,
+      [day.id]
+    );
+    editedRecords = editedRows;
   }
 
   // Compute summary
@@ -125,7 +174,7 @@ export async function getDailyReport({ date, format = 'json' }) {
     return { isFile: true, buffer, filename: `daily_report_${targetDate}.xlsx` };
   }
 
-  return { summary, items };
+  return { summary, items, edited_records: editedRecords };
 }
 
 /**
@@ -140,8 +189,8 @@ export async function getMonthlyReport({ month, format = 'json' }) {
        cd.collect_date,
        cd.status,
        cd.total_amount,
-       (SELECT COUNT(*) FROM collections c WHERE c.day_id = cd.id AND c.amount > 0) as paid_count,
-       (SELECT COUNT(*) FROM collections c WHERE c.day_id = cd.id) as total_count
+       (SELECT COUNT(*) FROM collections c WHERE c.day_id = cd.id AND c.amount > 0 AND c.is_latest = 1) as paid_count,
+       (SELECT COUNT(*) FROM collections c WHERE c.day_id = cd.id AND c.is_latest = 1) as total_count
      FROM collection_days cd
      WHERE cd.collect_date LIKE ?
      ORDER BY cd.collect_date ASC`,
@@ -235,9 +284,9 @@ export async function getDuesReport({ min_days = 3, area, format = 'json' }) {
             AND (t.last_paid IS NULL OR d.collect_date > t.last_paid)) AS missed_days
       FROM (SELECT m.id, m.name, m.member_code, m.phone, m.area, m.joined_at, m.daily_amount,
               (SELECT MAX(d.collect_date) FROM collections c JOIN collection_days d ON d.id=c.day_id
-                WHERE c.member_id=m.id AND c.amount>0 AND d.status='confirmed') AS last_paid,
+                WHERE c.member_id=m.id AND c.amount>0 AND d.status='confirmed' AND c.is_latest = 1) AS last_paid,
               (SELECT COALESCE(SUM(c.amount), 0) FROM collections c JOIN collection_days d ON d.id=c.day_id
-                WHERE c.member_id=m.id AND d.status='confirmed') AS total_savings
+                WHERE c.member_id=m.id AND d.status='confirmed' AND c.is_latest = 1) AS total_savings
             FROM members m WHERE m.status='active') t
     ) x WHERE missed_days >= ? ${areaClause}
     ORDER BY missed_days DESC`;
@@ -369,6 +418,7 @@ export async function getMemberStatement({ memberId, from, to, format = 'json' }
      WHERE c.member_id = ?
        AND cd.status = 'confirmed'
        AND c.amount > 0
+       AND c.is_latest = 1
        ${dateFilter}
      ORDER BY cd.collect_date ASC, c.id ASC`,
     params
@@ -379,7 +429,7 @@ export async function getMemberStatement({ memberId, from, to, format = 'json' }
     `SELECT COALESCE(SUM(c.amount), 0) as total
      FROM collections c
      JOIN collection_days cd ON cd.id = c.day_id
-     WHERE c.member_id = ? AND cd.status = 'confirmed'`,
+     WHERE c.member_id = ? AND cd.status = 'confirmed' AND c.is_latest = 1`,
     [memberId]
   );
   const totalSavings = Number(totRow[0]?.total || 0);

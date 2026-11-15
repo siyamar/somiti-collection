@@ -1,4 +1,5 @@
 import mysql from 'mysql2/promise';
+import bcrypt from 'bcrypt';
 import { env } from '../src/config/env.js';
 
 async function seedDemoData() {
@@ -22,6 +23,17 @@ async function seedDemoData() {
       process.exit(1);
     }
     const adminId = users[0].id;
+
+    // Ensure demo collector user exists (01800000000)
+    const [collectorRows] = await connection.query("SELECT id FROM users WHERE phone = '01800000000'");
+    if (collectorRows.length === 0) {
+      const hash = await bcrypt.hash('password123', 10);
+      await connection.query(
+        "INSERT INTO users (name, phone, password_hash, role, is_active, must_change_password, password_changed_at, created_by) VALUES (?, ?, ?, 'collector', 1, 0, NOW(), ?)",
+        ['মাঠকর্মী', '01800000000', hash, adminId]
+      );
+      console.log('👤 ডেমো মাঠকর্মী একাউন্ট তৈরি করা হয়েছে (01800000000 / password123)');
+    }
 
     // Check if members already exist
     const [existingMembers] = await connection.query('SELECT COUNT(*) as count FROM members');
