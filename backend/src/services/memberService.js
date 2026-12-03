@@ -64,9 +64,9 @@ export async function createMember(memberData, createdBy) {
     const [result] = await conn.query(
       `INSERT INTO members (
         member_code, name, phone, nid, area, address,
-        nominee_name, nominee_phone, daily_amount, photo_path,
+        nominee_name, nominee_phone, daily_amount, loan_amount, photo_path,
         status, joined_at, collector_id, created_by
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)`,
       [
         memberCode,
         memberData.name,
@@ -77,6 +77,7 @@ export async function createMember(memberData, createdBy) {
         memberData.nominee_name || null,
         memberData.nominee_phone || null,
         memberData.daily_amount || 0,
+        memberData.loan_amount || 0,
         memberData.photo_path || null,
         memberData.joined_at,
         collectorId,
@@ -149,6 +150,7 @@ export async function getMembers({ q, area, status, collector_id, page = 1, limi
       m.nominee_name,
       m.nominee_phone,
       m.daily_amount,
+      m.loan_amount,
       m.photo_path,
       m.status,
       m.joined_at,
@@ -290,6 +292,7 @@ export async function updateMember(id, data) {
       nominee_name = ?,
       nominee_phone = ?,
       daily_amount = ?,
+      loan_amount = ?,
       photo_path = COALESCE(?, photo_path),
       joined_at = ?,
       collector_id = ?
@@ -303,6 +306,7 @@ export async function updateMember(id, data) {
       data.nominee_name || null,
       data.nominee_phone || null,
       data.daily_amount,
+      data.loan_amount ?? member.loan_amount,
       data.photo_path || null,
       data.joined_at,
       newCollectorId,

@@ -17,7 +17,7 @@ export const api = {
   // যে তারিখের শিট দরকার, তার তথ্য ফেরত দেবে।
   // ফেরত: {
   //   day:   { id, status: "draft" | "confirmed" },
-  //   rows:  [{ member_id, name, member_code,
+  //   rows:  [{ member_id, name, member_code, loan_amount,      // মোট ঋণ (না থাকলে 0)
   //             expected_installment, expected_savings,   // নির্ধারিত
   //             total_installment, total_savings }],       // আজকের আগে পর্যন্ত মোট
   //   //  ↑ শুধু আজ এখনো সাবমিট হয়নি এমন সদস্য
@@ -202,7 +202,12 @@ export default function CollectionSheet() {
   const btnProps = (row) => ({
     busy: !!busy[row.member_id], disabled: readonly || !!busy[row.member_id], onClick: () => submit(row),
   });
-  const paidProps = (r) => ({ row: r, onOpen: () => setLedgerOf(r) });
+  const paidProps = (r) => ({
+    row: r,
+    todayInst: Number(values[r.member_id]?.inst || 0),
+    todaySav: Number(values[r.member_id]?.sav || 0),
+    onOpen: () => setLedgerOf(r),
+  });
 
   return (
     <div className="min-h-full bg-[#F6F3EC] font-['Hind_Siliguri',sans-serif] text-[14px] text-[#1B2420]">
@@ -286,12 +291,12 @@ export default function CollectionSheet() {
               <table className="w-full table-fixed border-collapse">
                 <colgroup>
                   <col className="w-[56px]" /><col /><col className="w-[120px]" /><col className="w-[124px]" />
-                  <col className="w-[124px]" /><col className="w-[200px]" /><col className="w-[128px]" />
+                  <col className="w-[124px]" /><col className="w-[220px]" /><col className="w-[128px]" />
                 </colgroup>
                 <thead>
                   <tr className="bg-[#FBF9F4] text-[12.5px] font-semibold text-[#4E5A54]">
                     <Th>ক্রম</Th><Th>সদস্য</Th><Th right>নির্ধারিত কিস্তি</Th><Th right>কিস্তি জমা</Th>
-                    <Th right>সঞ্চয় জমা</Th><Th>এ পর্যন্ত জমা</Th><Th />
+                    <Th right>সঞ্চয় জমা</Th><Th>ঋণ বাকি / মোট সঞ্চয়</Th><Th />
                   </tr>
                 </thead>
                 <tbody>
@@ -313,7 +318,7 @@ export default function CollectionSheet() {
                 </tbody>
               </table>
               <div className="border-t border-[#EFEAE0] px-4 py-2.5 text-[12px] text-[#86918B]">
-                “এ পর্যন্ত জমা” = ফাইনাল সাবমিট হওয়া দিনগুলোতে সদস্যের মোট কিস্তি ও সঞ্চয়; কার্ডে ক্লিক করলে লেজার খুলবে।
+                হিসাব = ফাইনাল সাবমিট হওয়া দিনগুলোর মোট + এখন যা লিখছেন: কিস্তি লিখলে ঋণ বাকি কমবে, সঞ্চয় লিখলে মোট সঞ্চয় বাড়বে। কার্ডে ক্লিক করলে লেজার খুলবে।
                 সাবমিট করা রেকর্ড “খসড়া রেকর্ড” মেনুতে দেখা যাবে, সেখান থেকে দিন শেষে ফাইনাল সাবমিট হবে।
               </div>
             </div>
@@ -408,16 +413,33 @@ function SubmitBtn({ busy, disabled, onClick, className = "" }) {
     </button>
   );
 }
-// সদস্য এ পর্যন্ত কত কিস্তি ও সঞ্চয় দিয়েছেন (নিশ্চিত দিনের হিসাব); ক্লিক করলে লেজার
-function PaidCard({ row, onOpen, className = "" }) {
+// আজকের লেখা টাকা ধরে হিসাব: ঋণ থাকলে বাকি ঋণ (ঋণ − কিস্তি), না থাকলে মোট কিস্তি; সঞ্চয় আগের সাথে যোগ। ক্লিক করলে লেজার
+function PaidCard({ row, todayInst, todaySav, onOpen, className = "" }) {
+  const hasLoan = row.loan_amount > 0;
+  const dueBefore = row.loan_amount - row.total_installment;
+  const due = dueBefore - todayInst;
   return (
     <button type="button" onClick={onOpen} title="লেজার দেখুন"
       className={`grid w-full grid-cols-2 gap-2 rounded-lg border border-[#E5DFD2] bg-[#FBF9F4] px-2.5 py-1.5 text-left transition hover:border-[#2C6E55] hover:bg-[#F1F6F3] ${className}`}>
-      <span className="text-[11.5px] leading-tight text-[#4E5A54]">কিস্তি দিয়েছেন
-        <b className="block text-[13.5px] tabular-nums text-[#1B2420]">{taka(row.total_installment)}</b></span>
-      <span className="text-[11.5px] leading-tight text-[#4E5A54]">সঞ্চয় দিয়েছেন
-        <b className="block text-[13.5px] tabular-nums text-[#1B2420]">{taka(row.total_savings)}</b></span>
+      {hasLoan ? (
+        <Figure label="ঋণ বাকি" value={Math.max(due, 0)}
+          change={todayInst > 0 && (due < 0 ? `${taka(-due)} বেশি` : `${taka(dueBefore)} − ${bn(todayInst)}`)}
+          warn={due < 0} />
+      ) : (
+        <Figure label="মোট কিস্তি" value={row.total_installment + todayInst}
+          change={todayInst > 0 && `${taka(row.total_installment)} + ${bn(todayInst)}`} />
+      )}
+      <Figure label="মোট সঞ্চয়" value={row.total_savings + todaySav}
+        change={todaySav > 0 && `${taka(row.total_savings)} + ${bn(todaySav)}`} />
     </button>
+  );
+}
+function Figure({ label, value, change, warn }) {
+  return (
+    <span className="text-[11.5px] leading-tight text-[#4E5A54]">{label}
+      <b className="block text-[13.5px] tabular-nums text-[#1B2420]">{taka(value)}</b>
+      {change && <span className={`block text-[11px] tabular-nums ${warn ? "text-[#B2452E]" : "text-[#2C6E55]"}`}>{change}</span>}
+    </span>
   );
 }
 function toBnInput(v) {

@@ -15,9 +15,12 @@ CREATE TABLE IF NOT EXISTS users (
   password_changed_at DATETIME NULL,
   -- কোন এডমিন এই ইউজার তৈরি করেছেন (seed/প্রথম এডমিনের ক্ষেত্রে NULL)
   created_by INT UNSIGNED NULL,
+  -- শেষবার কে এই ইউজারের তথ্য/পাসওয়ার্ড/অবস্থা বদলেছেন (লগইনের কারণে বদলায় না)
+  updated_by INT UNSIGNED NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+  FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL,
+  FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS members (
@@ -33,6 +36,8 @@ CREATE TABLE IF NOT EXISTS members (
   daily_kisti DECIMAL(12,2) NOT NULL DEFAULT 0,
   daily_savings DECIMAL(12,2) NOT NULL DEFAULT 0,
   daily_amount DECIMAL(12,2) NOT NULL DEFAULT 0,
+  -- মোট ঋণ; বাকি ঋণ = loan_amount - নিশ্চিত দিনের মোট কিস্তি (আলাদা করে জমা রাখা হয় না)
+  loan_amount DECIMAL(12,2) NOT NULL DEFAULT 0,
   photo_path VARCHAR(255) NULL,
   status ENUM('active','inactive') NOT NULL DEFAULT 'active',
   joined_at DATE NOT NULL,

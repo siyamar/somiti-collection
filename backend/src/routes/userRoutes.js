@@ -4,11 +4,9 @@ import {
   getCollectors,
   createUser,
   updateUser,
-  resetPassword,
   unlockUser,
   createUserSchema,
   updateUserSchema,
-  resetPasswordSchema,
 } from '../controllers/userController.js';
 import { authMiddleware, requireAdmin } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
@@ -23,7 +21,6 @@ router.get('/collectors', getCollectors);
 router.get('/', requireAdmin, getUsers);
 router.post('/', requireAdmin, validate(createUserSchema), createUser);
 router.put('/:id', requireAdmin, validate(updateUserSchema), updateUser);
-router.post('/:id/reset-password', requireAdmin, validate(resetPasswordSchema), resetPassword);
 router.post('/:id/unlock', requireAdmin, unlockUser);
 
 export default router;

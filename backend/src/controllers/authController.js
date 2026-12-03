@@ -238,9 +238,9 @@ export async function changePassword(req, res) {
   await pool.query(
     `UPDATE users
      SET password_hash = ?, must_change_password = 0, token_version = ?,
-         password_changed_at = NOW()
+         password_changed_at = NOW(), updated_by = ?
      WHERE id = ?`,
-    [newHash, nextTokenVersion, userId]
+    [newHash, nextTokenVersion, userId, userId]
   );
 
   // Issue refreshed token

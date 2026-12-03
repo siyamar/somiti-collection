@@ -2,7 +2,10 @@ import React, { useState, useEffect } from 'react';
 import api from '../api/client';
 import { X, Upload, AlertCircle, CheckCircle2, User, Phone, MapPin, Calendar, DollarSign, Image } from 'lucide-react';
 
-export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, areas = [] }) {
+// ডিফল্ট হিসেবে একই array; প্রতি রেন্ডারে নতুন [] দিলে নিচের effect ফর্ম বারবার রিসেট করে
+const NO_AREAS = [];
+
+export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, areas = NO_AREAS }) {
   const isEdit = Boolean(member?.id);
 
   // Form states
@@ -26,6 +29,7 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
   const [isCustomArea, setIsCustomArea] = useState(false);
   const [joinedAt, setJoinedAt] = useState('');
   const [dailyAmount, setDailyAmount] = useState('50');
+  const [loanAmount, setLoanAmount] = useState('0');
   const [collectorId, setCollectorId] = useState('');
   const [collectors, setCollectors] = useState([]);
 
@@ -57,6 +61,7 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
       setNid(member.nid || '');
       setArea(member.area || '');
       setDailyAmount(String(member.daily_amount || '50'));
+      setLoanAmount(String(Number(member.loan_amount) || 0));
       setCollectorId(member.collector_id ? String(member.collector_id) : '');
       setJoinedAt(member.joined_at ? member.joined_at.split('T')[0] : '');
       setNomineeName(member.nominee_name || '');
@@ -101,6 +106,7 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
     setIsCustomArea(false);
     setNewAreaInput('');
     setDailyAmount('50');
+    setLoanAmount('0');
     setCollectorId('');
     setPhotoFile(null);
     setPhotoPreview(null);
@@ -158,6 +164,7 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
     if (nomineeName.trim()) formData.append('nominee_name', nomineeName.trim());
     if (nomineePhone.trim()) formData.append('nominee_phone', nomineePhone.trim());
     formData.append('daily_amount', dailyAmount || '0');
+    formData.append('loan_amount', loanAmount || '0');
     formData.append('joined_at', joinedAt);
     if (collectorId) formData.append('collector_id', collectorId);
 
@@ -477,7 +484,7 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
                           }}
                           className="w-full h-input px-3 bg-paper border border-line rounded-input text-sm text-ink focus:outline-none focus:border-forest"
                         >
-                          {areas.map((a) => (
+                          {(area && !areas.includes(area) ? [area, ...areas] : areas).map((a) => (
                             <option key={a} value={a}>
                               {a}
                             </option>
@@ -534,6 +541,25 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
                         required
                         value={dailyAmount}
                         onChange={(e) => setDailyAmount(e.target.value)}
+                        className="w-full h-input pl-8 pr-3 bg-paper border border-line rounded-input text-sm font-mono-num font-semibold text-forest focus:outline-none focus:border-forest"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-ink-light mb-1">
+                      মোট ঋণ (না থাকলে ০)
+                    </label>
+                    <div className="relative">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-ink-muted">
+                        ৳
+                      </span>
+                      <input
+                        type="number"
+                        min="0"
+                        step="any"
+                        value={loanAmount}
+                        onChange={(e) => setLoanAmount(e.target.value)}
                         className="w-full h-input pl-8 pr-3 bg-paper border border-line rounded-input text-sm font-mono-num font-semibold text-forest focus:outline-none focus:border-forest"
                       />
                     </div>

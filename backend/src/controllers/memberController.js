@@ -13,6 +13,7 @@ export const createMemberSchema = z.object({
     return val.trim();
   }),
   daily_amount: z.coerce.number().min(0, { message: 'দৈনিক সঞ্চয়ের পরিমাণ ০ বা তার বেশি হতে হবে' }),
+  loan_amount: z.coerce.number().min(0, { message: 'ঋণের পরিমাণ ০ বা তার বেশি হতে হবে' }).optional(),
   joined_at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: 'ভর্তির তারিখ YYYY-MM-DD ফরম্যাটে দিন' }),
   collector_id: z.coerce.number().optional().nullable(),
 });
@@ -26,6 +27,7 @@ export const updateMemberSchema = z.object({
   nominee_name: z.string().optional().nullable(),
   nominee_phone: z.string().optional().nullable(),
   daily_amount: z.coerce.number().min(0, { message: 'দৈনিক সঞ্চয়ের পরিমাণ ০ বা তার বেশি হতে হবে' }),
+  loan_amount: z.coerce.number().min(0, { message: 'ঋণের পরিমাণ ০ বা তার বেশি হতে হবে' }).optional(),
   joined_at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: 'ভর্তির তারিখ সঠিক ফরম্যাটে দিন' }),
   collector_id: z.coerce.number().optional().nullable(),
 });

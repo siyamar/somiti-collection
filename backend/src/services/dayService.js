@@ -377,7 +377,7 @@ export async function getDayByDate(dateStr, user, filterCollectorId = null) {
  * Returns data for CollectionSheet.jsx:
  * {
  *   day: { id, status },
- *   rows: [{ member_id, name, member_code, expected_installment, expected_savings, total_installment, total_savings }],
+ *   rows: [{ member_id, name, member_code, expected_installment, expected_savings, loan_amount, total_installment, total_savings }],
  *   submitted: { count, installment, savings }
  * }
  */
@@ -450,6 +450,7 @@ export async function getDayPendingSheet(dateStr, user, filterCollectorId = null
         m.member_code,
         COALESCE(m.daily_kisti, 0) AS expected_installment,
         COALESCE(m.daily_savings, 0) AS expected_savings,
+        m.loan_amount,
         (
           SELECT COALESCE(SUM(col.kisti_amount), 0)
           FROM collections col
@@ -481,6 +482,7 @@ export async function getDayPendingSheet(dateStr, user, filterCollectorId = null
       member_code: r.member_code,
       expected_installment: Number(r.expected_installment) || 0,
       expected_savings: Number(r.expected_savings) || 0,
+      loan_amount: Number(r.loan_amount) || 0,
       total_installment: Number(r.total_installment) || 0,
       total_savings: Number(r.total_savings) || 0,
     }));

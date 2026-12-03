@@ -65,6 +65,13 @@ export default function MemberLedgerModal({ member, onClose }) {
           <Stat label="সর্বমোট" value={taka(totalKisti + totalSavings)} accent />
         </div>
 
+        {Number(member.loan_amount) > 0 && (
+          <div className="border-b border-[#E5DFD2] px-5 py-2.5 text-[13px] text-[#4E5A54]">
+            মোট ঋণ <b className="text-[#1B2420]">{taka(member.loan_amount)}</b> · বাকি{" "}
+            <b className="text-[#B2452E]">{taka(Math.max(member.loan_amount - totalKisti, 0))}</b>
+          </div>
+        )}
+
         {/* body */}
         <div className="flex-1 overflow-y-auto">
           {loading ? (
