@@ -1,7 +1,6 @@
 import pool from '../db/pool.js';
 import { withTransaction } from '../db/tx.js';
 import dayjs from 'dayjs';
-import { triggerSmsWorkerNow } from '../workers/smsWorker.js';
 
 /**
  * Validates date rules according to user role:
@@ -840,7 +839,6 @@ export async function confirmDay(dayId, user) {
     };
   });
 
-  triggerSmsWorkerNow();
   return result;
 }
 
@@ -1004,10 +1002,8 @@ export async function retryDaySms(dayId) {
     [dayId]
   );
 
-  triggerSmsWorkerNow();
-
   return {
     affectedRows: result.affectedRows,
-    message: `${result.affectedRows} টি ব্যর্থ SMS পুনরায় পাঠানোর জন্য প্রস্তুত করা হয়েছে।`,
+    message: `${result.affectedRows} টি SMS আবার অপেক্ষমাণ তালিকায় নেওয়া হয়েছে। SMS পাতা থেকে পাঠান।`,
   };
 }

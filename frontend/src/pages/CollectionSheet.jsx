@@ -257,7 +257,7 @@ export default function CollectionSheet() {
             hint={`বাকি ${bn(rows.length)} জনের নির্ধারিত ${taka(pendingExpected)}`} />
           <Kpi label="আজকের সঞ্চয় জমা" value={taka(submitted.savings)}
             hint={`${bn(totalMembers)} জনের মধ্যে ${bn(submitted.count)} জন সাবমিট হয়েছে`} />
-          <Kpi label="আজকের সর্বমোট" value={taka(total)} hint="ফাইনাল সাবমিট করলে SMS যাবে" accent />
+          <Kpi label="আজকের সর্বমোট" value={taka(total)} hint="ফাইনাল সাবমিট করলে SMS জমা হবে" accent />
         </div>
 
         {/* ---------- toolbar ---------- */}

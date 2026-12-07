@@ -27,7 +27,6 @@ export const env = {
 
   JWT_SECRET: process.env.JWT_SECRET || DEV_JWT_SECRET,
 
-  SMS_WORKER_ENABLED: process.env.SMS_WORKER_ENABLED === 'true',
   SMS_DRIVER: process.env.SMS_DRIVER || 'fake',
   SMS_API_URL: process.env.SMS_API_URL || '',
   SMS_API_KEY: process.env.SMS_API_KEY || '',

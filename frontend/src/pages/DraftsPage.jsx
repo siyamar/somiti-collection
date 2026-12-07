@@ -221,7 +221,7 @@ export default function DraftsPage() {
     const res = await api.post(`/days/${dayData.day.id}/confirm`);
     setToast({
       ok: true,
-      text: res.data.message || "দিন সফলভাবে নিশ্চিত করা হয়েছে এবং SMS পাঠানো হয়েছে!",
+      text: res.data.message || "দিন সফলভাবে নিশ্চিত করা হয়েছে। SMS পাঠান পাতা থেকে SMS পাঠান।",
     });
     await loadDayData(date, selectedCollector);
   };

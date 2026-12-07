@@ -13,6 +13,7 @@ import MemberDetailPage from './pages/MemberDetailPage';
 import ReportsPage from './pages/ReportsPage';
 import UsersPage from './pages/UsersPage';
 import SettingsPage from './pages/SettingsPage';
+import SmsPage from './pages/SmsPage';
 import { RefreshCw } from 'lucide-react';
 
 const queryClient = new QueryClient();
@@ -99,6 +100,22 @@ export default function App() {
                 element={
                   <ProtectedRoute adminOnly>
                     <UsersPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="sms-queue"
+                element={
+                  <ProtectedRoute adminOnly>
+                    <SmsPage mode="pending" />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="failed-sms"
+                element={
+                  <ProtectedRoute adminOnly>
+                    <SmsPage mode="failed" />
                   </ProtectedRoute>
                 }
               />

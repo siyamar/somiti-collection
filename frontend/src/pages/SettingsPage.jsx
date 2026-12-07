@@ -199,8 +199,8 @@ export default function SettingsPage() {
       setTestResult(null);
       const res = await api.post('/settings/sms-test', { phone: testPhone.trim() });
       setTestResult({
-        success: true,
-        message: res.data?.message || 'টেস্ট SMS সফলভাবে কিউতে যুক্ত হয়েছে।',
+        success: Boolean(res.data?.success),
+        message: res.data?.message || 'টেস্ট SMS পাঠানো হয়েছে।',
       });
       if (activeTab === 'logs') {
         fetchSmsLogs(1);
@@ -1052,7 +1052,7 @@ export default function SettingsPage() {
                             )}
                             {log.status === 'failed' && (
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-wine/10 text-wine border border-wine/30">
-                                <AlertCircle className="w-3 h-3" /> ব্যর্থ ({log.attempts}/3)
+                                <AlertCircle className="w-3 h-3" /> ব্যর্থ
                               </span>
                             )}
                           </td>

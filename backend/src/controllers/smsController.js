@@ -29,3 +29,20 @@ export async function sendReminders(req, res, next) {
     next(err);
   }
 }
+
+export async function getSmsSummary(req, res, next) {
+  try {
+    res.json(await smsService.getSmsSummary());
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function sendBatch(req, res, next) {
+  try {
+    const { status = 'pending', limit = 10 } = req.body || {};
+    res.json(await smsService.sendBatch({ status, limit }));
+  } catch (err) {
+    next(err);
+  }
+}

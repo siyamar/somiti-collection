@@ -1,5 +1,5 @@
 import pool from '../db/pool.js';
-import { triggerSmsWorkerNow } from '../workers/smsWorker.js';
+import { sendSmsBatch } from './smsSender.js';
 
 /**
  * Mask API key for secure presentation
@@ -90,7 +90,7 @@ export async function updateLogoPath(logoPath) {
 }
 
 /**
- * Queues a test SMS message into sms_logs and triggers the background worker
+ * টেস্ট SMS লগে রেখে সাথে সাথেই পাঠায় (গেটওয়ে ঠিক আছে কিনা দেখার জন্য)
  */
 export async function queueTestSms({ phone, customMessage = null }) {
   const cleanPhone = String(phone).replace(/\D/g, '');
@@ -112,13 +112,15 @@ export async function queueTestSms({ phone, customMessage = null }) {
     [cleanPhone, message]
   );
 
-  // Trigger worker immediately to send test SMS without waiting for next cron minute
-  triggerSmsWorkerNow();
+  const result = await sendSmsBatch({ status: 'pending', ids: [res.insertId] });
+  const ok = result.sent === 1;
 
   return {
-    success: true,
+    success: ok,
     smsId: res.insertId,
     phone: cleanPhone,
-    message: 'টেস্ট SMS সফলভাবে কিউতে যুক্ত করা হয়েছে। কিছুক্ষণের মধ্যেই ডেলিভারি হবে।',
+    message: ok
+      ? 'টেস্ট SMS পাঠানো হয়েছে।'
+      : 'টেস্ট SMS যায়নি। কারণ দেখতে ব্যর্থ SMS তালিকা দেখুন।',
   };
 }

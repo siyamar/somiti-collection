@@ -1,5 +1,5 @@
 import pool from '../db/pool.js';
-import { triggerSmsWorkerNow } from '../workers/smsWorker.js';
+import { sendSmsBatch } from './smsSender.js';
 import { getSettings } from './settingsService.js';
 
 /**
@@ -65,47 +65,51 @@ export async function getSmsLogs({ status, page = 1, limit = 20 }) {
 }
 
 /**
- * Retries a single failed SMS by resetting its status to 'pending'
+ * অবস্থা অনুযায়ী SMS-এর সংখ্যা (অপেক্ষমাণ, ব্যর্থ ইত্যাদি)
+ */
+export async function getSmsSummary() {
+  const [rows] = await pool.query(
+    'SELECT status, COUNT(*) AS count FROM sms_logs GROUP BY status'
+  );
+  const summary = { pending: 0, sending: 0, sent: 0, failed: 0 };
+  for (const r of rows) summary[r.status] = Number(r.count);
+  return summary;
+}
+
+/**
+ * বাটন চাপলে অপেক্ষমাণ বা ব্যর্থ তালিকা থেকে নির্দিষ্ট সংখ্যক SMS পাঠায়
+ */
+export async function sendBatch({ status, limit }) {
+  const result = await sendSmsBatch({ status, limit });
+
+  let message;
+  if (result.picked === 0) {
+    message = status === 'failed' ? 'কোনো ব্যর্থ SMS নেই।' : 'পাঠানোর মতো কোনো SMS নেই।';
+  } else {
+    message = `${result.sent}টি SMS পাঠানো হয়েছে`;
+    if (result.failed > 0) message += `, ${result.failed}টি যায়নি (ব্যর্থ তালিকায় আছে)`;
+    message += `। বাকি আছে ${result.remaining}টি।`;
+  }
+
+  return { success: true, ...result, message };
+}
+
+/**
+ * একটা ব্যর্থ SMS এখনই আবার পাঠায়
  */
 export async function retrySms(smsId) {
-  const [res] = await pool.query(
-    `UPDATE sms_logs
-     SET status = 'pending', attempts = 0, next_try_at = NOW()
-     WHERE id = ?`,
-    [smsId]
-  );
+  const result = await sendSmsBatch({ status: 'failed', ids: [smsId] });
 
-  if (res.affectedRows === 0) {
-    const err = new Error('SMS খুঁজে পাওয়া যায়নি।');
+  if (result.picked === 0) {
+    const err = new Error('ব্যর্থ তালিকায় এই SMS খুঁজে পাওয়া যায়নি।');
     err.status = 404;
     throw err;
   }
 
-  triggerSmsWorkerNow();
-
   return {
-    success: true,
-    message: 'SMS পুনরায় পাঠানোর কিউতে যুক্ত করা হয়েছে।',
-  };
-}
-
-/**
- * Retries all failed SMS messages for a specific collection day
- */
-export async function retryDaySms(dayId) {
-  const [res] = await pool.query(
-    `UPDATE sms_logs
-     SET status = 'pending', attempts = 0, next_try_at = NOW()
-     WHERE day_id = ? AND status = 'failed'`,
-    [dayId]
-  );
-
-  triggerSmsWorkerNow();
-
-  return {
-    success: true,
-    retriedCount: res.affectedRows,
-    message: `${res.affectedRows}টি ব্যর্থ SMS পুনরায় কিউতে যুক্ত করা হয়েছে।`,
+    success: result.sent === 1,
+    ...result,
+    message: result.sent === 1 ? 'SMS পাঠানো হয়েছে।' : 'এবারও SMS যায়নি। কারণ তালিকায় দেখুন।',
   };
 }
 
@@ -147,11 +151,9 @@ export async function queueReminders({ memberIds }) {
     queued++;
   }
 
-  triggerSmsWorkerNow();
-
   return {
     success: true,
     queuedCount: queued,
-    message: `${queued} জন সদস্যের কাছে বকেয়া রিমাইন্ডার SMS কিউতে যুক্ত করা হয়েছে।`,
+    message: `${queued} জন সদস্যের কাছে বকেয়া রিমাইন্ডার SMS অপেক্ষমাণ তালিকায় যোগ হয়েছে। SMS পাতা থেকে পাঠান।`,
   };
 }

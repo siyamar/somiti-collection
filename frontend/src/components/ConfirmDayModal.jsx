@@ -104,7 +104,7 @@ export default function ConfirmDayModal({
         <div className="bg-paper/70 border border-line rounded-lg p-4 mb-6">
           <span className="text-xs font-semibold text-ink-light block mb-1.5 flex items-center gap-1.5">
             <Send className="w-3.5 h-3.5 text-forest" />
-            <span>SMS-এর নমুনা ({toBanglaDigits(totals?.paid_count || 0)} জনকে স্বয়ংক্রিয়ভাবে যাবে):</span>
+            <span>SMS-এর নমুনা ({toBanglaDigits(totals?.paid_count || 0)} জনের জন্য জমা হবে, SMS পাতা থেকে পাঠাতে হবে):</span>
           </span>
 
           <div className="p-3 bg-white border border-line rounded-lg text-xs font-sans text-ink leading-relaxed">

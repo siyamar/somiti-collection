@@ -8,6 +8,8 @@ const router = Router();
 router.use(authMiddleware);
 
 router.get('/', smsCtrl.getSmsLogs);
+router.get('/summary', smsCtrl.getSmsSummary);
+router.post('/send', requireAdmin, smsCtrl.sendBatch);
 router.post('/reminders', smsCtrl.sendReminders);
 router.post('/:id/retry', requireAdmin, smsCtrl.retrySms);
 

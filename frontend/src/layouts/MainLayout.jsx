@@ -16,6 +16,8 @@ import {
   Menu,
   X,
   ChevronDown,
+  Send,
+  MessageSquareWarning,
 } from 'lucide-react';
 
 export default function MainLayout() {
@@ -57,6 +59,18 @@ export default function MainLayout() {
       label: 'রিপোর্ট',
       icon: FileSpreadsheet,
       adminOnly: false,
+    },
+    {
+      to: '/sms-queue',
+      label: 'SMS পাঠান',
+      icon: Send,
+      adminOnly: true,
+    },
+    {
+      to: '/failed-sms',
+      label: 'ব্যর্থ SMS',
+      icon: MessageSquareWarning,
+      adminOnly: true,
     },
     {
       to: '/users',
