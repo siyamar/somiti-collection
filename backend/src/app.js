@@ -3,6 +3,7 @@ import helmet from 'helmet';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import path from 'path';
+import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { env } from './config/env.js';
 import pool from './db/pool.js';
@@ -21,10 +22,20 @@ const __dirname = path.dirname(__filename);
 
 export const app = express();
 
+// Hostinger-এর মতো proxy-র পেছনে চললে আসল ইউজারের IP পেতে এটা লাগে।
+// না দিলে লগইন rate limit সব ইউজারকে একজন ধরে একসাথে আটকে দেয়।
+app.set('trust proxy', 1);
+
 // Security HTTP headers
 app.use(
   helmet({
     crossOriginResourcePolicy: { policy: 'cross-origin' },
+    contentSecurityPolicy: {
+      directives: {
+        // লোগো আপলোডের আগে প্রিভিউ blob: URL দিয়ে দেখানো হয়
+        'img-src': ["'self'", 'data:', 'blob:'],
+      },
+    },
   })
 );
 
@@ -80,6 +91,23 @@ app.get('/api/health', async (req, res) => {
     },
     env: env.NODE_ENV,
   });
+});
+
+// Production-এ build করা React অ্যাপ (frontend/dist) এখান থেকেই দেখানো হয়,
+// তাই Hostinger-এ একটাই Node অ্যাপ চালালেই হয়।
+const frontendDist = path.resolve(__dirname, '../../frontend/dist');
+if (fs.existsSync(path.join(frontendDist, 'index.html'))) {
+  app.use(express.static(frontendDist, { index: false, maxAge: '7d' }));
+
+  app.get(/^\/(?!api\/|api$|uploads\/).*/, (req, res) => {
+    res.set('Cache-Control', 'no-cache');
+    res.sendFile(path.join(frontendDist, 'index.html'));
+  });
+}
+
+// অজানা API রুটে HTML না দিয়ে JSON দেই
+app.use('/api', (req, res) => {
+  res.status(404).json({ error: { message: 'এই API পাওয়া যায়নি।' } });
 });
 
 // Centralized error handling middleware

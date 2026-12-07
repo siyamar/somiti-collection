@@ -9,11 +9,16 @@
   ],
   "scripts": {
     "dev": "concurrently -n \"BACKEND,FRONTEND\" -c \"green,cyan\" \"npm run dev --workspace=backend\" \"npm run dev --workspace=frontend\"",
+    "build": "npm install --include=dev && npm run build --workspace=frontend",
+    "start": "npm run start --workspace=backend",
     "migrate": "npm run migrate --workspace=backend",
     "seed:admin": "npm run seed:admin --workspace=backend",
     "seed:demo": "npm run seed:demo --workspace=backend"
   },
   "devDependencies": {
     "concurrently": "^8.2.2"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }
