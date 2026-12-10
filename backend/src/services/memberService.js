@@ -2,37 +2,32 @@ import pool from '../db/pool.js';
 import { withTransaction } from '../db/tx.js';
 
 /**
- * Generates next sequential member code (M-0001, M-0002...) using settings table lock
- * @param {import('mysql2/promise').PoolConnection} conn
- * @returns {Promise<string>}
+ * Throws 409 if the given member code is already used by another member
+ * @param {import('mysql2/promise').PoolConnection | typeof pool} db
  */
-export async function getNextMemberCode(conn) {
-  const [rows] = await conn.query(
-    "SELECT `value` FROM settings WHERE `key` = 'member_code_next' FOR UPDATE"
+async function assertMemberCodeFree(db, memberCode, excludeId = null) {
+  const [rows] = await db.query(
+    'SELECT id, name FROM members WHERE member_code = ?' + (excludeId ? ' AND id != ?' : ''),
+    excludeId ? [memberCode, excludeId] : [memberCode]
   );
-
-  let nextNum = 1;
-  if (rows.length > 0 && rows[0].value) {
-    nextNum = parseInt(rows[0].value, 10) || 1;
+  if (rows.length > 0) {
+    const err = new Error(`এই সদস্য আইডি (${memberCode}) ইতিমধ্যে সদস্য ${rows[0].name} এর জন্য ব্যবহৃত হয়েছে।`);
+    err.status = 409;
+    throw err;
   }
+}
 
-  // Format code as M-0001, M-0002, etc.
-  const formattedCode = `M-${String(nextNum).padStart(4, '0')}`;
-
-  // Increment next member code in settings
-  await conn.query(
-    "UPDATE settings SET `value` = ? WHERE `key` = 'member_code_next'",
-    [String(nextNum + 1)]
-  );
-
-  return formattedCode;
+function today() {
+  return new Date().toISOString().split('T')[0];
 }
 
 /**
- * Creates a new member with transaction and automated member code generation
+ * Creates a new member. Member code (ID) is entered by hand and must be unique.
  */
 export async function createMember(memberData, createdBy) {
   return await withTransaction(async (conn) => {
+    await assertMemberCodeFree(conn, memberData.member_code);
+
     // Check if phone already registered
     const [existing] = await conn.query(
       'SELECT id, member_code, name FROM members WHERE phone = ?',
@@ -58,7 +53,8 @@ export async function createMember(memberData, createdBy) {
       }
     }
 
-    const memberCode = await getNextMemberCode(conn);
+    const memberCode = memberData.member_code;
+    const joinedAt = memberData.joined_at || today();
     const collectorId = memberData.collector_id !== undefined ? (memberData.collector_id || null) : (createdBy || null);
 
     const [result] = await conn.query(
@@ -72,14 +68,14 @@ export async function createMember(memberData, createdBy) {
         memberData.name,
         memberData.phone,
         memberData.nid || null,
-        memberData.area,
+        memberData.area || '',
         memberData.address || null,
         memberData.nominee_name || null,
         memberData.nominee_phone || null,
         memberData.daily_amount || 0,
         memberData.loan_amount || 0,
         memberData.photo_path || null,
-        memberData.joined_at,
+        joinedAt,
         collectorId,
         createdBy,
       ]
@@ -89,6 +85,8 @@ export async function createMember(memberData, createdBy) {
       id: result.insertId,
       member_code: memberCode,
       ...memberData,
+      member_code: memberCode,
+      joined_at: joinedAt,
       collector_id: collectorId,
       status: 'active',
       created_by: createdBy,
@@ -254,6 +252,10 @@ export async function getMemberById(id) {
 export async function updateMember(id, data) {
   const member = await getMemberById(id);
 
+  if (data.member_code && data.member_code !== member.member_code) {
+    await assertMemberCodeFree(pool, data.member_code, id);
+  }
+
   // Check unique phone for other members
   if (data.phone && data.phone !== member.phone) {
     const [existing] = await pool.query(
@@ -284,6 +286,7 @@ export async function updateMember(id, data) {
 
   await pool.query(
     `UPDATE members SET
+      member_code = ?,
       name = ?,
       phone = ?,
       nid = ?,
@@ -298,17 +301,18 @@ export async function updateMember(id, data) {
       collector_id = ?
     WHERE id = ?`,
     [
+      data.member_code || member.member_code,
       data.name,
       data.phone,
       data.nid || null,
-      data.area,
+      data.area || '',
       data.address || null,
       data.nominee_name || null,
       data.nominee_phone || null,
-      data.daily_amount,
+      data.daily_amount ?? member.daily_amount,
       data.loan_amount ?? member.loan_amount,
       data.photo_path || null,
-      data.joined_at,
+      data.joined_at || member.joined_at,
       newCollectorId,
       id,
     ]

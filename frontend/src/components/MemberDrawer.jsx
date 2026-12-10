@@ -9,6 +9,7 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
   const isEdit = Boolean(member?.id);
 
   // Form states
+  const [memberCode, setMemberCode] = useState('');
   const [name, setName] = useState('');
   const [fatherOrSpouse, setFatherOrSpouse] = useState('');
   const [dob, setDob] = useState('');
@@ -56,6 +57,7 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
   // Populate data when editing
   useEffect(() => {
     if (member) {
+      setMemberCode(member.member_code || '');
       setName(member.name || '');
       setPhone(member.phone || '');
       setNid(member.nid || '');
@@ -85,11 +87,11 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
       resetForm();
       const today = new Date().toISOString().split('T')[0];
       setJoinedAt(today);
-      if (areas.length > 0) setArea(areas[0]);
     }
   }, [member, isOpen, areas]);
 
   const resetForm = () => {
+    setMemberCode('');
     setName('');
     setFatherOrSpouse('');
     setDob('');
@@ -102,7 +104,7 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
     setNomineeName('');
     setNomineeRelation('ছেলে');
     setNomineePhone('');
-    setArea(areas[0] || 'পদ্মা মহিলা সমিতি');
+    setArea('');
     setIsCustomArea(false);
     setNewAreaInput('');
     setDailyAmount('50');
@@ -146,26 +148,29 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
       return;
     }
 
-    const selectedArea = isCustomArea ? newAreaInput.trim() : area;
-    if (!selectedArea) {
-      setError('অনুগ্রহ করে সমিতি বা এলাকা নির্ধারণ করুন');
+    const cleanCode = memberCode.trim();
+    if (!cleanCode) {
+      setError('সদস্য আইডি দিন');
       return;
     }
+
+    const selectedArea = isCustomArea ? newAreaInput.trim() : area;
 
     // Build combined address
     const fullAddress = [village, union, upazilaDistrict].filter(Boolean).join(', ');
 
     const formData = new FormData();
+    formData.append('member_code', cleanCode);
     formData.append('name', name.trim());
     formData.append('phone', cleanPhone);
     if (nid.trim()) formData.append('nid', nid.trim());
-    formData.append('area', selectedArea);
+    if (selectedArea) formData.append('area', selectedArea);
     if (fullAddress) formData.append('address', fullAddress);
     if (nomineeName.trim()) formData.append('nominee_name', nomineeName.trim());
     if (nomineePhone.trim()) formData.append('nominee_phone', nomineePhone.trim());
     formData.append('daily_amount', dailyAmount || '0');
     formData.append('loan_amount', loanAmount || '0');
-    formData.append('joined_at', joinedAt);
+    if (joinedAt) formData.append('joined_at', joinedAt);
     if (collectorId) formData.append('collector_id', collectorId);
 
     if (photoFile) {
@@ -279,6 +284,21 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="md:col-span-2">
                     <label className="block text-xs font-semibold text-ink-light mb-1">
+                      সদস্য আইডি <span className="text-brick">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      maxLength={20}
+                      value={memberCode}
+                      onChange={(e) => setMemberCode(e.target.value)}
+                      placeholder="যেমন: 101"
+                      className="w-full h-input px-3 bg-paper border border-line rounded-input text-sm font-mono-num text-ink focus:outline-none focus:border-forest"
+                    />
+                  </div>
+
+                  <div className="md:col-span-2">
+                    <label className="block text-xs font-semibold text-ink-light mb-1">
                       সদস্যের নাম <span className="text-brick">*</span>
                     </label>
                     <input
@@ -358,11 +378,10 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div>
                     <label className="block text-xs font-semibold text-ink-light mb-1">
-                      গ্রাম / মহল্লা <span className="text-brick">*</span>
+                      গ্রাম / মহল্লা
                     </label>
                     <input
                       type="text"
-                      required
                       value={village}
                       onChange={(e) => setVillage(e.target.value)}
                       placeholder="যেমন: গোবিন্দপুর"
@@ -469,7 +488,7 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div>
                     <label className="block text-xs font-semibold text-ink-light mb-1">
-                      সমিতি / এলাকা <span className="text-brick">*</span>
+                      সমিতি / এলাকা
                     </label>
                     {!isCustomArea ? (
                       <div className="space-y-1.5">
@@ -484,6 +503,7 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
                           }}
                           className="w-full h-input px-3 bg-paper border border-line rounded-input text-sm text-ink focus:outline-none focus:border-forest"
                         >
+                          <option value="">— নেই —</option>
                           {(area && !areas.includes(area) ? [area, ...areas] : areas).map((a) => (
                             <option key={a} value={a}>
                               {a}
@@ -496,7 +516,6 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
                       <div className="flex gap-1.5">
                         <input
                           type="text"
-                          required
                           value={newAreaInput}
                           onChange={(e) => setNewAreaInput(e.target.value)}
                           placeholder="নতুন সমিতির নাম লিখুন"
@@ -515,11 +534,10 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
 
                   <div>
                     <label className="block text-xs font-semibold text-ink-light mb-1">
-                      ভর্তির তারিখ <span className="text-brick">*</span>
+                      ভর্তির তারিখ
                     </label>
                     <input
                       type="date"
-                      required
                       value={joinedAt}
                       onChange={(e) => setJoinedAt(e.target.value)}
                       className="w-full h-input px-3 bg-paper border border-line rounded-input text-sm text-ink focus:outline-none focus:border-forest font-mono-num"
@@ -528,7 +546,7 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
 
                   <div>
                     <label className="block text-xs font-semibold text-ink-light mb-1">
-                      দৈনিক সঞ্চয় (নির্ধারিত) <span className="text-brick">*</span>
+                      দৈনিক সঞ্চয় (নির্ধারিত)
                     </label>
                     <div className="relative">
                       <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-ink-muted">
@@ -538,7 +556,6 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
                         type="number"
                         min="0"
                         step="10"
-                        required
                         value={dailyAmount}
                         onChange={(e) => setDailyAmount(e.target.value)}
                         className="w-full h-input pl-8 pr-3 bg-paper border border-line rounded-input text-sm font-mono-num font-semibold text-forest focus:outline-none focus:border-forest"
@@ -637,12 +654,10 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
                   সদস্য কোড
                 </span>
                 <div className="text-2xl font-bold font-mono-num text-forest mt-1">
-                  {isEdit ? member.member_code : 'স্বয়ংক্রিয় (Auto)'}
+                  {memberCode.trim() || '—'}
                 </div>
                 <p className="text-xs text-ink-light mt-1">
-                  {isEdit
-                    ? 'স্থায়ী ইউনিক সদস্য কোড'
-                    : 'সংরক্ষণ করলে পরবর্তী ক্রমানুযায়ী কোড (যেমন: M-0011) তৈরি হবে।'}
+                  প্রতিটি সদস্যের আইডি আলাদা হতে হবে।
                 </p>
               </div>
 

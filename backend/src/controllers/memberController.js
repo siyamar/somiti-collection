@@ -2,33 +2,35 @@ import { z } from 'zod';
 import * as memberService from '../services/memberService.js';
 
 export const createMemberSchema = z.object({
+  member_code: z.string({ required_error: 'সদস্য আইডি দিন' }).trim().min(1, { message: 'সদস্য আইডি দিন' }).max(20, { message: 'সদস্য আইডি সর্বোচ্চ ২০ অক্ষরের হতে পারে' }),
   name: z.string().min(2, { message: 'সদস্যের নাম কমপক্ষে ২ অক্ষরের হতে হবে' }),
   phone: z.string().regex(/^01[3-9]\d{8}$/, { message: 'সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন (যেমন: 017xxxxxxxx)' }),
   nid: z.string().optional().nullable().transform((val) => (val && val.trim() ? val.trim() : null)),
-  area: z.string().min(1, { message: 'সমিতি / এলাকা নির্বাচন বা প্রদান করুন' }),
+  area: z.string().optional().nullable().transform((val) => (val && val.trim() ? val.trim() : '')),
   address: z.string().optional().nullable(),
   nominee_name: z.string().optional().nullable(),
   nominee_phone: z.string().optional().nullable().transform((val) => {
     if (!val || !val.trim()) return null;
     return val.trim();
   }),
-  daily_amount: z.coerce.number().min(0, { message: 'দৈনিক সঞ্চয়ের পরিমাণ ০ বা তার বেশি হতে হবে' }),
+  daily_amount: z.coerce.number().min(0, { message: 'দৈনিক সঞ্চয়ের পরিমাণ ০ বা তার বেশি হতে হবে' }).optional(),
   loan_amount: z.coerce.number().min(0, { message: 'ঋণের পরিমাণ ০ বা তার বেশি হতে হবে' }).optional(),
-  joined_at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: 'ভর্তির তারিখ YYYY-MM-DD ফরম্যাটে দিন' }),
+  joined_at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: 'ভর্তির তারিখ YYYY-MM-DD ফরম্যাটে দিন' }).optional().or(z.literal('').transform(() => undefined)),
   collector_id: z.coerce.number().optional().nullable(),
 });
 
 export const updateMemberSchema = z.object({
+  member_code: z.string({ required_error: 'সদস্য আইডি দিন' }).trim().min(1, { message: 'সদস্য আইডি দিন' }).max(20, { message: 'সদস্য আইডি সর্বোচ্চ ২০ অক্ষরের হতে পারে' }),
   name: z.string().min(2, { message: 'সদস্যের নাম কমপক্ষে ২ অক্ষরের হতে হবে' }),
   phone: z.string().regex(/^01[3-9]\d{8}$/, { message: 'সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন' }),
   nid: z.string().optional().nullable().transform((val) => (val && val.trim() ? val.trim() : null)),
-  area: z.string().min(1, { message: 'সমিতি / এলাকা দিন' }),
+  area: z.string().optional().nullable().transform((val) => (val && val.trim() ? val.trim() : '')),
   address: z.string().optional().nullable(),
   nominee_name: z.string().optional().nullable(),
   nominee_phone: z.string().optional().nullable(),
-  daily_amount: z.coerce.number().min(0, { message: 'দৈনিক সঞ্চয়ের পরিমাণ ০ বা তার বেশি হতে হবে' }),
+  daily_amount: z.coerce.number().min(0, { message: 'দৈনিক সঞ্চয়ের পরিমাণ ০ বা তার বেশি হতে হবে' }).optional(),
   loan_amount: z.coerce.number().min(0, { message: 'ঋণের পরিমাণ ০ বা তার বেশি হতে হবে' }).optional(),
-  joined_at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: 'ভর্তির তারিখ সঠিক ফরম্যাটে দিন' }),
+  joined_at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: 'ভর্তির তারিখ সঠিক ফরম্যাটে দিন' }).optional().or(z.literal('').transform(() => undefined)),
   collector_id: z.coerce.number().optional().nullable(),
 });
 

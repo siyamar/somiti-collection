@@ -138,7 +138,7 @@ export default function MemberDetailPage() {
         </button>
 
         <span className="text-xs text-ink-muted font-mono-num">
-          আইডি #{member.id}
+          আইডি {member.member_code}
         </span>
       </div>
 
