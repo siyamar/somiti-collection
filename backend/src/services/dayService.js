@@ -1025,7 +1025,7 @@ export async function getDayPrintSheet(dateStr, user, filterCollectorId = null) 
   const dayId = day?.id ?? 0;
 
   const conditions = ["m.status = 'active'", 'm.joined_at <= ?'];
-  const params = [dayId, dayId, dateStr];
+  const params = [dayId, dateStr, dateStr];
   if (user.role === 'collector') {
     conditions.push('(m.collector_id = ? OR m.collector_id IS NULL)');
     params.push(user.id);
@@ -1034,7 +1034,8 @@ export async function getDayPrintSheet(dateStr, user, filterCollectorId = null) 
     params.push(parseInt(filterCollectorId, 10));
   }
 
-  // আগের হিসাব = এই দিন বাদে বাকি সব নিশ্চিত দিনের যোগফল; এর সাথে আজকের জমা যোগ হবে
+  // আগের হিসাব = এই তারিখের আগের নিশ্চিত দিনগুলোর যোগফল; এর সাথে আজকের জমা যোগ হবে
+  // (পুরোনো তারিখের শিট প্রিন্ট করলে পরের দিনের জমা যেন না ঢোকে)
   const [rows] = await pool.query(
     `SELECT
        m.id AS member_id, m.member_code, m.name, m.loan_amount,
@@ -1048,7 +1049,7 @@ export async function getDayPrintSheet(dateStr, user, filterCollectorId = null) 
        SELECT col.member_id, SUM(col.kisti_amount) AS kisti, SUM(col.savings_amount) AS savings
        FROM collections col
        JOIN collection_days cd ON cd.id = col.day_id
-       WHERE cd.status = 'confirmed' AND col.is_latest = 1 AND cd.id <> ?
+       WHERE cd.status = 'confirmed' AND col.is_latest = 1 AND cd.collect_date < ?
        GROUP BY col.member_id
      ) prev ON prev.member_id = m.id
      WHERE ${conditions.join(' AND ')}
