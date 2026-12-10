@@ -94,7 +94,8 @@ export default function App() {
               <Route path="collections-old" element={<CollectionsOld />} />
               <Route path="members" element={<MembersPage />} />
               <Route path="members/:id" element={<MemberDetailPage />} />
-              <Route path="reports" element={<ReportsPage />} />
+              {/* Disabled until ready — restore: <Route path="reports" element={<ReportsPage />} /> */}
+              <Route path="reports" element={<Navigate to="/dashboard" replace />} />
               <Route
                 path="users"
                 element={
@@ -103,22 +104,10 @@ export default function App() {
                   </ProtectedRoute>
                 }
               />
-              <Route
-                path="sms-queue"
-                element={
-                  <ProtectedRoute adminOnly>
-                    <SmsPage mode="pending" />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="failed-sms"
-                element={
-                  <ProtectedRoute adminOnly>
-                    <SmsPage mode="failed" />
-                  </ProtectedRoute>
-                }
-              />
+              {/* Disabled until ready — restore: element={<ProtectedRoute adminOnly><SmsPage mode="pending" /></ProtectedRoute>} */}
+              <Route path="sms-queue" element={<Navigate to="/dashboard" replace />} />
+              {/* Disabled until ready — restore: element={<ProtectedRoute adminOnly><SmsPage mode="failed" /></ProtectedRoute>} */}
+              <Route path="failed-sms" element={<Navigate to="/dashboard" replace />} />
               <Route
                 path="settings"
                 element={

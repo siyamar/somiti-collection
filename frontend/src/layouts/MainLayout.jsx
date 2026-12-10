@@ -56,18 +56,21 @@ export default function MainLayout() {
     },
     {
       to: '/reports',
+      disabled: true, // feature not ready yet
       label: 'রিপোর্ট',
       icon: FileSpreadsheet,
       adminOnly: false,
     },
     {
       to: '/sms-queue',
+      disabled: true, // feature not ready yet
       label: 'SMS পাঠান',
       icon: Send,
       adminOnly: true,
     },
     {
       to: '/failed-sms',
+      disabled: true, // feature not ready yet
       label: 'ব্যর্থ SMS',
       icon: MessageSquareWarning,
       adminOnly: true,
@@ -127,6 +130,21 @@ export default function MainLayout() {
               const Icon = item.icon;
               const isActive = location.pathname.startsWith(item.to);
 
+              if (item.disabled) {
+                return (
+                  <div
+                    key={item.to}
+                    title="শীঘ্রই আসছে"
+                    aria-disabled="true"
+                    className="flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium text-white/40 cursor-not-allowed"
+                  >
+                    <Icon className="w-4 h-4 text-mint/40" />
+                    <span>{item.label}</span>
+                    <span className="ml-auto text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-white/50">শীঘ্রই</span>
+                  </div>
+                );
+              }
+
               return (
                 <NavLink
                   key={item.to}
@@ -185,6 +203,20 @@ export default function MainLayout() {
                 {filteredNavItems.map((item) => {
                   const Icon = item.icon;
                   const isActive = location.pathname.startsWith(item.to);
+
+                  if (item.disabled) {
+                    return (
+                      <div
+                        key={item.to}
+                        aria-disabled="true"
+                        className="flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium text-white/40 cursor-not-allowed"
+                      >
+                        <Icon className="w-4 h-4" />
+                        <span>{item.label}</span>
+                        <span className="ml-auto text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-white/50">শীঘ্রই</span>
+                      </div>
+                    );
+                  }
 
                   return (
                     <NavLink

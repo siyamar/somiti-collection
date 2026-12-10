@@ -219,9 +219,6 @@ export default function DashboardPage() {
           </div>
           <div className="text-[11px] text-ink-light flex items-center justify-between">
             <span>পরপর ৩ বা তার বেশি দিন অনাদায়ী</span>
-            <Link to="/reports?tab=dues" className="text-wine underline font-medium flex items-center gap-0.5">
-              তালিকা <ArrowRight className="w-3 h-3" />
-            </Link>
           </div>
         </div>
 
@@ -388,12 +385,6 @@ export default function DashboardPage() {
             </p>
           </div>
 
-          <Link
-            to="/reports?tab=dues"
-            className="text-xs text-forest hover:underline font-medium flex items-center gap-1 self-start sm:self-auto"
-          >
-            সম্পূর্ণ বকেয়া রিপোর্ট <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
         </div>
 
         {loading ? (
