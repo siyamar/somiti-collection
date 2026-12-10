@@ -118,6 +118,7 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
 
   const handlePhotoChange = (e) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
 
     if (file.size > 2 * 1024 * 1024) {
@@ -611,12 +612,12 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
                   সদস্যের ছবি
                 </label>
 
-                <div className="border-2 border-dashed border-line rounded-xl p-4 flex flex-col items-center justify-center relative hover:border-forest transition-colors group cursor-pointer bg-paper/40">
+                <label className="border-2 border-dashed border-line rounded-xl p-4 flex flex-col items-center justify-center relative hover:border-forest transition-colors group cursor-pointer bg-paper/40">
                   <input
                     type="file"
                     accept="image/png, image/jpeg, image/jpg, image/webp"
                     onChange={handlePhotoChange}
-                    className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
+                    className="sr-only"
                   />
 
                   {photoPreview ? (
@@ -641,7 +642,7 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
                       </span>
                     </div>
                   )}
-                </div>
+                </label>
 
                 <p className="text-[11px] text-ink-muted mt-3">
                   মোবাইলে সরাসরি ক্যামেরা দিয়েও ছবি তোলা যাবে
