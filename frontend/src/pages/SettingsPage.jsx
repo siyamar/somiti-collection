@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import api from '../api/client';
 import {
   Building2,
@@ -60,12 +61,14 @@ export default function SettingsPage() {
   const [smsPage, setSmsPage] = useState(1);
   const [smsPagination, setSmsPagination] = useState({ total: 0, totalPages: 1 });
   const [retryingId, setRetryingId] = useState(null);
+  const [smsDriver, setSmsDriver] = useState(null); // 'real' | 'fake'
 
   // Fetch initial settings
   const fetchSettings = async () => {
     try {
       setLoading(true);
       const res = await api.get('/settings');
+      if (res.data?.smsDriver) setSmsDriver(res.data.smsDriver);
       if (res.data?.settings) {
         setFormData((prev) => ({
           ...prev,
@@ -571,10 +574,28 @@ export default function SettingsPage() {
                     </p>
                   </div>
 
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-mint/15 text-forest border border-mint/30 rounded-full text-xs font-medium self-start sm:self-auto">
-                    <span className="w-2 h-2 rounded-full bg-forest animate-pulse" />
-                    সংযুক্ত · ড্রাইভার: ফেইক কনসোল (Fake Mode)
-                  </span>
+                  {smsDriver && (() => {
+                    const configured = Boolean(formData.sms_api_url && formData.sms_api_key);
+                    const ok = smsDriver === 'real' && configured;
+                    const text =
+                      smsDriver === 'fake'
+                        ? 'টেস্ট মোড · SMS আসলে যাবে না'
+                        : configured
+                          ? 'আসল গেটওয়ে · API কনফিগার করা আছে'
+                          : 'আসল গেটওয়ে · API URL ও Key দিন';
+                    return (
+                      <span
+                        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium self-start sm:self-auto border ${
+                          ok
+                            ? 'bg-mint/15 text-forest border-mint/30'
+                            : 'bg-yellow-100 text-yellow-800 border-yellow-200'
+                        }`}
+                      >
+                        <span className={`w-2 h-2 rounded-full ${ok ? 'bg-forest' : 'bg-yellow-500'}`} />
+                        {text}
+                      </span>
+                    );
+                  })()}
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -658,17 +679,15 @@ export default function SettingsPage() {
 
                   <div>
                     <label className="block text-xs font-medium text-ink-muted mb-1.5">
-                      প্রতি মিনিটে সর্বোচ্চ SMS
+                      SMS কীভাবে যায়
                     </label>
-                    <input
-                      type="number"
-                      disabled
-                      defaultValue={60}
-                      className="w-full h-input px-3 bg-paper/60 border border-line rounded-btn text-sm text-ink cursor-not-allowed"
-                    />
-                    <span className="text-[11px] text-ink-light mt-1 block">
-                      ওয়ার্কার প্রতি মিনিটে ৬০টি করে এসএমএস পাঠায়
-                    </span>
+                    <div className="px-3 py-2.5 bg-paper/60 border border-line rounded-btn text-xs text-ink leading-relaxed">
+                      নিজে থেকে কিছু যায় না।{' '}
+                      <Link to="/sms-queue" className="text-forest font-semibold underline">
+                        SMS পাঠান
+                      </Link>{' '}
+                      পাতা থেকে প্রতি ক্লিকে ১০, ২০ বা ৫০টি করে পাঠাতে হয়।
+                    </div>
                   </div>
                 </div>
 
@@ -734,7 +753,7 @@ export default function SettingsPage() {
                         SMS পাঠানো চালু
                       </div>
                       <p className="text-xs text-ink-light mt-0.5">
-                        বন্ধ করলে SMS শুধু "অপেক্ষমাণ" থাকবে, পাঠানো হবে না
+                        বন্ধ থাকলে "SMS পাঠান" চাপলেও কিছু যাবে না, সব অপেক্ষমাণ থাকবে
                       </p>
                     </div>
                     <label className="relative inline-flex items-center cursor-pointer">
@@ -752,15 +771,18 @@ export default function SettingsPage() {
                   <div className="flex items-center justify-between p-3 rounded-card bg-paper/50 border border-line">
                     <div>
                       <div className="font-bold text-sm text-ink">
-                        ক্রন ব্যাকগ্রাউন্ড ওয়ার্কার
+                        ম্যানুয়াল পাঠানো
                       </div>
                       <p className="text-xs text-ink-light mt-0.5">
-                        প্রতি ১ মিনিট পরপর পেন্ডিং কিউ থেকে সর্বোচ্চ ৬০টি করে পাঠায়
+                        দিনের হিসাব জমা দিলে SMS অপেক্ষমাণ তালিকায় যায়; ব্যর্থগুলো "ব্যর্থ SMS" পাতায় থাকে
                       </p>
                     </div>
-                    <span className="px-2.5 py-1 bg-mint/20 text-forest text-xs font-semibold rounded-full border border-mint/40">
-                      সক্রিয়
-                    </span>
+                    <Link
+                      to="/sms-queue"
+                      className="px-2.5 py-1 bg-mint/20 text-forest text-xs font-semibold rounded-full border border-mint/40 whitespace-nowrap hover:bg-mint/30"
+                    >
+                      SMS পাঠান →
+                    </Link>
                   </div>
                 </div>
               </div>

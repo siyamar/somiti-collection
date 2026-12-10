@@ -1,9 +1,11 @@
+import { env } from '../config/env.js';
 import * as settingsService from '../services/settingsService.js';
 
 export async function getSettings(req, res, next) {
   try {
     const settings = await settingsService.getSettings(true);
-    res.json({ settings });
+    // সেটিংস পাতায় দেখানোর জন্য: আসল গেটওয়ে নাকি টেস্ট (fake) মোড
+    res.json({ settings, smsDriver: env.SMS_DRIVER === 'real' ? 'real' : 'fake' });
   } catch (err) {
     next(err);
   }
