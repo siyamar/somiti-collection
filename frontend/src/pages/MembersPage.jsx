@@ -122,13 +122,14 @@ export default function MembersPage() {
 
   const exportCSV = () => {
     if (members.length === 0) return;
-    const headers = ['সদস্য কোড', 'নাম', 'মোবাইল', 'সমিতি', 'দৈনিক কিস্তি', 'মোট সঞ্চয়', 'অবস্থা'];
+    const headers = ['সদস্য কোড', 'নাম', 'মোবাইল', 'সমিতি', 'দৈনিক কিস্তি', 'দৈনিক সঞ্চয়', 'মোট সঞ্চয়', 'অবস্থা'];
     const rows = members.map((m) => [
       m.member_code,
       m.name,
       m.phone,
       m.area,
-      m.daily_amount,
+      m.daily_kisti,
+      m.daily_savings,
       m.total_savings,
       m.status === 'active' ? 'সক্রিয়' : 'নিষ্ক্রিয়',
     ]);
@@ -323,7 +324,7 @@ export default function MembersPage() {
 
                     {/* Daily Amount */}
                     <td className="py-3.5 px-4 text-right font-mono-num text-xs text-ink-light">
-                      {formatCurrency(m.daily_amount)}
+                      {formatCurrency(m.daily_kisti || 0)}
                     </td>
 
                     {/* Total Savings (Rule 2) */}

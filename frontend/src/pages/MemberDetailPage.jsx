@@ -249,19 +249,19 @@ export default function MemberDetailPage() {
             {formatCurrency(member.total_savings)}
           </div>
           <p className="text-[11px] text-ink-muted mt-1">
-            শুধুমাত্র নিশ্চিত কালেকশন শিটের অনুমোদিত স্থিতি (রুল ২)
+            শুধু সঞ্চয়ের অংশ (ঋণের কিস্তি এখানে ধরা হয় না)
           </p>
         </div>
 
         <div className="p-5 bg-white border border-line rounded-card">
           <div className="text-xs font-semibold text-ink-muted uppercase">
-            দৈনিক কিস্তির হার
+            দৈনিক নির্ধারিত জমা
           </div>
           <div className="text-2xl md:text-3xl font-bold font-mono-num text-ink mt-1.5">
-            {formatCurrency(member.daily_amount)}
+            {formatCurrency((Number(member.daily_kisti) || 0) + (Number(member.daily_savings) || 0))}
           </div>
           <p className="text-[11px] text-ink-muted mt-1">
-            প্রতিদিন নির্ধারিত সঞ্চয়ের পরিমাণ
+            কিস্তি {formatCurrency(member.daily_kisti || 0)} + সঞ্চয় {formatCurrency(member.daily_savings || 0)}
           </p>
         </div>
 
@@ -330,8 +330,9 @@ export default function MemberDetailPage() {
               <tr>
                 <th className="py-3 px-4">তারিখ</th>
                 <th className="py-3 px-4">বিবরণ</th>
-                <th className="py-3 px-4 text-right">নির্ধারিত কিস্তি</th>
-                <th className="py-3 px-4 text-right">আজকের জমা</th>
+                <th className="py-3 px-4 text-right">কিস্তি জমা</th>
+                <th className="py-3 px-4 text-right">সঞ্চয় জমা</th>
+                <th className="py-3 px-4 text-right">মোট জমা</th>
                 <th className="py-3 px-4 text-right">চলমান সঞ্চয় স্থিতি</th>
                 <th className="py-3 px-4">মন্তব্য</th>
               </tr>
@@ -339,14 +340,14 @@ export default function MemberDetailPage() {
             <tbody className="divide-y divide-line">
               {loadingTransactions ? (
                 <tr>
-                  <td colSpan="6" className="py-8 text-center text-ink-muted">
+                  <td colSpan="7" className="py-8 text-center text-ink-muted">
                     <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-forest" />
                     বিবরণী লোড হচ্ছে...
                   </td>
                 </tr>
               ) : transactions.length === 0 ? (
                 <tr>
-                  <td colSpan="6" className="py-8 text-center text-ink-muted text-xs">
+                  <td colSpan="7" className="py-8 text-center text-ink-muted text-xs">
                     এখনো কোনো নিশ্চিত কালেকশন নেই।
                   </td>
                 </tr>
@@ -359,14 +360,19 @@ export default function MemberDetailPage() {
                     <td className="py-3 px-4 text-xs text-ink-light">
                       কালেকশন শিট #{toBanglaDigits(tx.day_id)}
                     </td>
-                    <td className="py-3 px-4 text-right font-mono-num text-xs text-ink-light">
-                      {formatCurrency(tx.expected_amount)}
+                    <td className="py-3 px-4 text-right font-mono-num text-xs text-ink">
+                      {formatCurrency(tx.kisti_amount)}
+                      <div className="text-[10px] text-ink-muted">নির্ধারিত {formatCurrency(tx.expected_kisti)}</div>
+                    </td>
+                    <td className="py-3 px-4 text-right font-mono-num text-xs text-ink">
+                      {formatCurrency(tx.savings_amount)}
+                      <div className="text-[10px] text-ink-muted">নির্ধারিত {formatCurrency(tx.expected_savings)}</div>
                     </td>
                     <td className="py-3 px-4 text-right font-mono-num font-bold text-ok text-sm">
                       {formatCurrency(tx.amount)}
                     </td>
                     <td className="py-3 px-4 text-right font-mono-num font-bold text-forest text-sm bg-mint/20">
-                      {formatCurrency(tx.running_total)}
+                      {formatCurrency(tx.running_savings)}
                     </td>
                     <td className="py-3 px-4 text-xs text-ink-muted">
                       {tx.note || '—'}
@@ -476,7 +482,9 @@ export default function MemberDetailPage() {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-ink-muted">দৈনিক কিস্তি:</span>
-                  <span className="font-mono-num font-bold text-ink">{formatCurrency(member.daily_amount)}</span>
+                  <span className="font-mono-num font-bold text-ink">
+                    {formatCurrency(member.daily_kisti || 0)} (সঞ্চয় {formatCurrency(member.daily_savings || 0)})
+                  </span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-ink-muted">ভর্তির তারিখ:</span>
@@ -489,8 +497,9 @@ export default function MemberDetailPage() {
                 <thead className="bg-paper border-b border-line font-bold text-ink">
                   <tr>
                     <th className="py-2 px-3 border-r border-line">তারিখ</th>
-                    <th className="py-2 px-3 border-r border-line text-right">কিস্তির হার</th>
-                    <th className="py-2 px-3 border-r border-line text-right">জমা</th>
+                    <th className="py-2 px-3 border-r border-line text-right">কিস্তি জমা</th>
+                    <th className="py-2 px-3 border-r border-line text-right">সঞ্চয় জমা</th>
+                    <th className="py-2 px-3 border-r border-line text-right">মোট জমা</th>
                     <th className="py-2 px-3 border-r border-line text-right">সঞ্চয় স্থিতি</th>
                     <th className="py-2 px-3 text-center">স্বাক্ষর</th>
                   </tr>
@@ -498,7 +507,7 @@ export default function MemberDetailPage() {
                 <tbody className="divide-y divide-line">
                   {transactions.length === 0 ? (
                     <tr>
-                      <td colSpan="5" className="py-6 text-center text-ink-muted">
+                      <td colSpan="6" className="py-6 text-center text-ink-muted">
                         কোনো লেনদেন পাওয়া যায়নি।
                       </td>
                     </tr>
@@ -509,13 +518,16 @@ export default function MemberDetailPage() {
                           {formatShortDate(tx.collect_date)}
                         </td>
                         <td className="py-2 px-3 border-r border-line text-right font-mono-num">
-                          {formatCurrency(tx.expected_amount)}
+                          {formatCurrency(tx.kisti_amount)}
+                        </td>
+                        <td className="py-2 px-3 border-r border-line text-right font-mono-num">
+                          {formatCurrency(tx.savings_amount)}
                         </td>
                         <td className="py-2 px-3 border-r border-line text-right font-mono-num font-bold text-forest">
                           {formatCurrency(tx.amount)}
                         </td>
                         <td className="py-2 px-3 border-r border-line text-right font-mono-num font-bold">
-                          {formatCurrency(tx.running_total)}
+                          {formatCurrency(tx.running_savings)}
                         </td>
                         <td className="py-2 px-3 text-center"></td>
                       </tr>

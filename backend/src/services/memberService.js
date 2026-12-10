@@ -155,6 +155,8 @@ export async function getMembers({ q, area, status, collector_id, page = 1, limi
       m.nominee_name,
       m.nominee_phone,
       m.daily_amount,
+      m.daily_kisti,
+      m.daily_savings,
       m.loan_amount,
       m.photo_path,
       m.status,
@@ -165,7 +167,8 @@ export async function getMembers({ q, area, status, collector_id, page = 1, limi
       u.name AS creator_name,
       ${LOAN_STATUS_COLUMNS},
       (
-        SELECT COALESCE(SUM(c.amount), 0)
+        -- শুধু সঞ্চয় অংশ; ঋণের কিস্তি সঞ্চয় নয়
+        SELECT COALESCE(SUM(c.savings_amount), 0)
         FROM collections c
         JOIN collection_days d ON d.id = c.day_id
         WHERE c.member_id = m.id AND d.status = 'confirmed' AND c.is_latest = 1
@@ -222,7 +225,8 @@ export async function getMemberById(id) {
       u_col.name AS collector_name,
       ${LOAN_STATUS_COLUMNS},
       (
-        SELECT COALESCE(SUM(c.amount), 0)
+        -- শুধু সঞ্চয় অংশ; ঋণের কিস্তি সঞ্চয় নয়
+        SELECT COALESCE(SUM(c.savings_amount), 0)
         FROM collections c
         JOIN collection_days d ON d.id = c.day_id
         WHERE c.member_id = m.id AND d.status = 'confirmed' AND c.is_latest = 1
