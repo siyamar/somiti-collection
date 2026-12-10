@@ -1,6 +1,6 @@
 import pool from '../db/pool.js';
 import { withTransaction } from '../db/tx.js';
-import { addLoanRow } from './loanService.js';
+import { addLoanRow, LOAN_STATUS_COLUMNS } from './loanService.js';
 
 /**
  * Throws 409 if the given member code is already used by another member
@@ -163,6 +163,7 @@ export async function getMembers({ q, area, status, collector_id, page = 1, limi
       u_col.name AS collector_name,
       m.created_at,
       u.name AS creator_name,
+      ${LOAN_STATUS_COLUMNS},
       (
         SELECT COALESCE(SUM(c.amount), 0)
         FROM collections c
@@ -219,6 +220,7 @@ export async function getMemberById(id) {
       m.*,
       u.name AS creator_name,
       u_col.name AS collector_name,
+      ${LOAN_STATUS_COLUMNS},
       (
         SELECT COALESCE(SUM(c.amount), 0)
         FROM collections c

@@ -273,7 +273,9 @@ export default function MembersPage() {
                   <tr
                     key={m.id}
                     onClick={() => navigate(`/members/${m.id}`)}
-                    className="hover:bg-paper/40 transition-colors cursor-pointer group"
+                    className={`transition-colors cursor-pointer group ${
+                      m.loan_overdue_days > 0 ? 'bg-brick/5 hover:bg-brick/10' : 'hover:bg-paper/40'
+                    }`}
                   >
                     {/* Avatar, Name, Code */}
                     <td className="py-3.5 px-4">
@@ -290,12 +292,21 @@ export default function MembersPage() {
                           </div>
                         )}
                         <div>
-                          <div className="font-semibold text-ink group-hover:text-forest transition-colors">
+                          <div
+                            className={`font-semibold transition-colors ${
+                              m.loan_overdue_days > 0 ? 'text-brick' : 'text-ink group-hover:text-forest'
+                            }`}
+                          >
                             {m.name}
                           </div>
                           <span className="font-mono-num text-[11px] text-ink-muted">
                             {m.member_code}
                           </span>
+                          {m.loan_overdue_days > 0 && (
+                            <span className="ml-2 text-[10.5px] px-1.5 py-0.5 rounded bg-brick text-white font-semibold">
+                              মেয়াদ {toBanglaDigits(m.loan_overdue_days)} দিন পার
+                            </span>
+                          )}
                         </div>
                       </div>
                     </td>

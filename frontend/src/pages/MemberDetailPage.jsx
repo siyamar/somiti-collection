@@ -147,7 +147,11 @@ export default function MemberDetailPage() {
       </div>
 
       {/* Member Profile Header Card (Matches design/12-member_profile.png) */}
-      <div className="bg-white border border-line rounded-card p-6 no-print">
+      <div
+        className={`bg-white border rounded-card p-6 no-print ${
+          member.loan_overdue_days > 0 ? 'border-brick border-2 bg-brick/5' : 'border-line'
+        }`}
+      >
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="flex items-center gap-5">
             {member.photo_path ? (
@@ -164,7 +168,11 @@ export default function MemberDetailPage() {
 
             <div>
               <div className="flex items-center gap-3">
-                <h1 className="font-serif-bn text-2xl md:text-3xl font-bold text-ink">
+                <h1
+                  className={`font-serif-bn text-2xl md:text-3xl font-bold ${
+                    member.loan_overdue_days > 0 ? 'text-brick' : 'text-ink'
+                  }`}
+                >
                   {member.name}
                 </h1>
                 <span
@@ -176,6 +184,11 @@ export default function MemberDetailPage() {
                 >
                   {member.status === 'active' ? 'সক্রিয়' : 'নিষ্ক্রিয়'}
                 </span>
+                {member.loan_overdue_days > 0 && (
+                  <span className="text-xs px-3 py-0.5 rounded-full font-semibold bg-brick text-white">
+                    ঋণের মেয়াদ {toBanglaDigits(member.loan_overdue_days)} দিন পার
+                  </span>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-y-1 gap-x-3 text-xs text-ink-light mt-1.5 font-sans">
