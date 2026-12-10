@@ -1,5 +1,6 @@
 import dotenv from 'dotenv';
 import path from 'path';
+import os from 'os';
 import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -10,6 +11,15 @@ dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
 // Enforce Asia/Dhaka timezone across Node.js runtime
 process.env.TZ = 'Asia/Dhaka';
+
+// ছবি কোথায় জমা হবে। Hostinger-এ প্রতিটা deploy নতুন ফোল্ডারে বসে, তাই সেখানে
+// অ্যাপের বাইরের একটা স্থায়ী ফোল্ডার দিতে হয় (যেমন UPLOADS_DIR=~/somiti-uploads)।
+// না দিলে আগের মতো backend/uploads ব্যবহার হবে।
+function resolveUploadsDir(value) {
+  if (!value) return path.resolve(__dirname, '../../uploads');
+  if (value === '~' || value.startsWith('~/')) return path.join(os.homedir(), value.slice(1));
+  return path.resolve(value);
+}
 
 // শুধু ডেভেলপমেন্টের জন্য। production-এ এটা দিয়ে সার্ভার চালু হবে না।
 const DEV_JWT_SECRET = 'dev_only_insecure_jwt_secret';
@@ -26,6 +36,8 @@ export const env = {
   DB_NAME: process.env.DB_NAME || 'somiti_collection',
 
   JWT_SECRET: process.env.JWT_SECRET || DEV_JWT_SECRET,
+
+  UPLOADS_DIR: resolveUploadsDir(process.env.UPLOADS_DIR),
 
   SMS_DRIVER: process.env.SMS_DRIVER || 'fake',
   SMS_API_URL: process.env.SMS_API_URL || '',

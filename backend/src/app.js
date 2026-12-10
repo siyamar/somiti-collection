@@ -55,7 +55,7 @@ app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
 // Static file serving for member photos and logo
-app.use('/uploads', express.static(path.resolve(__dirname, '../uploads')));
+app.use('/uploads', express.static(env.UPLOADS_DIR));
 
 // API Routes
 app.use('/api/auth', authRoutes);
