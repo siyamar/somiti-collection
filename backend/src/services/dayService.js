@@ -1007,3 +1007,79 @@ export async function retryDaySms(dayId) {
     message: `${result.affectedRows} টি SMS আবার অপেক্ষমাণ তালিকায় নেওয়া হয়েছে। SMS পাতা থেকে পাঠান।`,
   };
 }
+
+/**
+ * GET day print sheet:
+ * সব যোগ্য সদস্যের তালিকা (টাকা দিক বা না দিক), আজকের জমা (না দিলে null),
+ * ঋণ ও সঞ্চয়ের হিসাব এবং সমিতির নাম/লোগো — প্রিন্ট/PDF শিটের জন্য।
+ * কোনো দিন না থাকলে নতুন দিন তৈরি করে না, শুধু খালি শিট দেয়।
+ */
+export async function getDayPrintSheet(dateStr, user, filterCollectorId = null) {
+  validateDateAccess(dateStr, user);
+
+  const [dayRows] = await pool.query(
+    'SELECT id, status FROM collection_days WHERE collect_date = ?',
+    [dateStr]
+  );
+  const day = dayRows[0] ? { id: dayRows[0].id, status: dayRows[0].status } : null;
+  const dayId = day?.id ?? 0;
+
+  const conditions = ["m.status = 'active'", 'm.joined_at <= ?'];
+  const params = [dayId, dayId, dateStr];
+  if (user.role === 'collector') {
+    conditions.push('(m.collector_id = ? OR m.collector_id IS NULL)');
+    params.push(user.id);
+  } else if (filterCollectorId) {
+    conditions.push('m.collector_id = ?');
+    params.push(parseInt(filterCollectorId, 10));
+  }
+
+  // আগের হিসাব = এই দিন বাদে বাকি সব নিশ্চিত দিনের যোগফল; এর সাথে আজকের জমা যোগ হবে
+  const [rows] = await pool.query(
+    `SELECT
+       m.id AS member_id, m.member_code, m.name, m.loan_amount,
+       m.daily_kisti AS expected_installment, m.daily_savings AS expected_savings,
+       c.id AS collection_id, c.kisti_amount, c.savings_amount,
+       COALESCE(prev.kisti, 0) AS prev_installment,
+       COALESCE(prev.savings, 0) AS prev_savings
+     FROM members m
+     LEFT JOIN collections c ON c.day_id = ? AND c.member_id = m.id AND c.is_latest = 1
+     LEFT JOIN (
+       SELECT col.member_id, SUM(col.kisti_amount) AS kisti, SUM(col.savings_amount) AS savings
+       FROM collections col
+       JOIN collection_days cd ON cd.id = col.day_id
+       WHERE cd.status = 'confirmed' AND col.is_latest = 1 AND cd.id <> ?
+       GROUP BY col.member_id
+     ) prev ON prev.member_id = m.id
+     WHERE ${conditions.join(' AND ')}
+     ORDER BY m.id ASC`,
+    params
+  );
+
+  const settings = await getSettingsMap();
+
+  return {
+    org: {
+      name: settings.org_name || 'সবুজ বাংলা সমবায় সমিতি লিঃ',
+      address: settings.org_address || '',
+      phone: settings.org_phone || '',
+      logo: settings.logo_path || '/logo.png',
+    },
+    date: dateStr,
+    day,
+    collector: user.role === 'collector' ? user.name : null,
+    rows: rows.map((r) => ({
+      member_id: r.member_id,
+      member_code: r.member_code,
+      name: r.name,
+      loan_amount: Number(r.loan_amount) || 0,
+      expected_installment: Number(r.expected_installment) || 0,
+      expected_savings: Number(r.expected_savings) || 0,
+      collected: r.collection_id != null,
+      installment: r.collection_id != null ? Number(r.kisti_amount) || 0 : null,
+      savings: r.collection_id != null ? Number(r.savings_amount) || 0 : null,
+      prev_installment: Number(r.prev_installment) || 0,
+      prev_savings: Number(r.prev_savings) || 0,
+    })),
+  };
+}

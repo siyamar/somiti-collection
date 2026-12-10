@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
   getDayByDate,
   getDayPendingSheet,
+  getDayPrintSheet,
   collectSingle,
   getMemberCollectionHistory,
   updateCollections,
@@ -19,6 +20,7 @@ const router = Router();
 router.use(authMiddleware);
 
 router.get('/:date/pending', getDayPendingSheet);
+router.get('/:date/print', getDayPrintSheet);
 router.get('/:date', getDayByDate);
 router.post('/:id/collect-single', collectSingle);
 router.get('/:id/members/:memberId/history', getMemberCollectionHistory);

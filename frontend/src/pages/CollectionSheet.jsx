@@ -5,10 +5,11 @@
 // লাগবে: react, lucide-react, Tailwind CSS (কোনো কাস্টম কনফিগ লাগবে না)।
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, CalendarDays, FileText, Search, Loader2, Menu } from "lucide-react";
+import { Check, CalendarDays, FileText, Search, Loader2, Menu, Printer, Download } from "lucide-react";
 import client from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import MemberLedgerModal from "../components/MemberLedgerModal";
+import { printSheet, downloadSheetPdf } from "../lib/printSheet";
 
 /* ------------------------------------------------------------------ *
  *  API ADAPTER — শুধু এই অংশটি প্রজেক্টের আসল API দিয়ে বদলাতে হবে      *
@@ -47,6 +48,15 @@ export const api = {
       throw new Error(err.response?.data?.error?.message || err.message || "সাবমিট করা যায়নি, আবার চেষ্টা করুন");
     }
   },
+  // প্রিন্ট/PDF শিটের জন্য সব সদস্য (টাকা দিক বা না দিক) + সমিতির নাম/লোগো
+  async getPrintSheet(date) {
+    try {
+      const res = await client.get(`/days/${date}/print`);
+      return res.data;
+    } catch (err) {
+      throw new Error(err.response?.data?.error?.message || err.message || "শিট তৈরি করা যায়নি");
+    }
+  },
 };
 export const DRAFT_MENU_PATH = "/drafts"; // খসড়া রেকর্ড মেনুর আসল path দিন
 export const goToFinalSubmit = () => {
@@ -81,7 +91,7 @@ const S = {
 
 /* ============================ PAGE ================================ */
 export default function CollectionSheet() {
-  const { isAdmin } = useAuth();                 // ফাইনাল সাবমিট শুধু অ্যাডমিন করবেন
+  const { isAdmin, user } = useAuth();                 // ফাইনাল সাবমিট শুধু অ্যাডমিন করবেন
   const [date, setDate] = useState(todayISO());
   const [day, setDay] = useState(null);
   const [rows, setRows] = useState([]);
@@ -94,7 +104,8 @@ export default function CollectionSheet() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [toast, setToast] = useState(null);
-  const [ledgerOf, setLedgerOf] = useState(null);   // কার্ডে ক্লিক করলে সদস্যের লেজার
+  const [ledgerOf, setLedgerOf] = useState(null);
+  const [printing, setPrinting] = useState(null);  // "print" | "pdf" | null   // কার্ডে ক্লিক করলে সদস্যের লেজার
   const inputs = useRef({});                     // focus control: key `${layout}-${id}-inst|sav`
 
   // ---- load ----
@@ -178,6 +189,31 @@ export default function CollectionSheet() {
     }
   }
 
+  async function exportSheet(kind) {
+    if (printing) return;
+    setPrinting(kind);
+    try {
+      const data = await api.getPrintSheet(date);
+      const opts = { printedBy: user?.name || "" };
+      if (kind === "pdf") await downloadSheetPdf(data, opts);
+      else await printSheet(data, opts);
+    } catch (e) {
+      setToast({ ok: false, text: e.message || "শিট তৈরি করা যায়নি" });
+    } finally {
+      setPrinting(null);
+    }
+  }
+  const printBtns = (cls) => (
+    <>
+      <button type="button" onClick={() => exportSheet("print")} disabled={!!printing} className={`${S.btnSecondary} ${cls}`}>
+        {printing === "print" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Printer className="h-4 w-4" />}প্রিন্ট
+      </button>
+      <button type="button" onClick={() => exportSheet("pdf")} disabled={!!printing} className={`${S.btnSecondary} ${cls}`}>
+        {printing === "pdf" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}PDF
+      </button>
+    </>
+  );
+
   const onKey = (e, row, field) => {
     if (e.key !== "Enter") return;
     e.preventDefault();
@@ -223,6 +259,8 @@ export default function CollectionSheet() {
       </div>
 
       <div className="px-4 pb-44 pt-3 md:px-7 md:pb-8 md:pt-6">
+        {/* ---------- print / pdf (mobile) ---------- */}
+        <div className="mb-3 grid grid-cols-2 gap-2 md:hidden">{printBtns("h-10")}</div>
         {/* ---------- header (desktop) ---------- */}
         <div className="mb-5 hidden items-end gap-4 md:flex">
           <div className="min-w-0">
@@ -235,6 +273,7 @@ export default function CollectionSheet() {
             </p>
           </div>
           <div className="ml-auto flex shrink-0 items-center gap-2">
+            {printBtns("h-[38px] px-3")}
             <label className={`${S.btnSecondary} h-[38px] px-3`}>
               <CalendarDays className="h-4 w-4" />
               <input type="date" value={date} max={todayISO()} onChange={(e) => setDate(e.target.value)}

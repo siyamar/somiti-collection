@@ -71,6 +71,26 @@ export async function getDayPendingSheet(req, res, next) {
 
 
 /**
+ * GET /api/days/:date/print
+ */
+export async function getDayPrintSheet(req, res, next) {
+  try {
+    const { date } = req.params;
+    const { collector_id } = req.query;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      return res.status(400).json({
+        error: { message: 'তারিখ অবশ্যই YYYY-MM-DD ফরম্যাটে হতে হবে।' },
+      });
+    }
+
+    const data = await dayService.getDayPrintSheet(date, req.user, collector_id);
+    return res.json(data);
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
  * POST /api/days/:id/collect-single
  */
 export async function collectSingle(req, res, next) {
