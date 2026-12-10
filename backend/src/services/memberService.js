@@ -1,5 +1,6 @@
 import pool from '../db/pool.js';
 import { withTransaction } from '../db/tx.js';
+import { addLoanRow } from './loanService.js';
 
 /**
  * Throws 409 if the given member code is already used by another member
@@ -73,13 +74,19 @@ export async function createMember(memberData, createdBy) {
         memberData.nominee_name || null,
         memberData.nominee_phone || null,
         memberData.daily_amount || 0,
-        memberData.loan_amount || 0,
+        0,
         memberData.photo_path || null,
         joinedAt,
         collectorId,
         createdBy,
       ]
     );
+
+    // ভর্তির সময় ঋণ দেওয়া হলে সেটাও ঋণের রেকর্ডে যায় (loan_amount সেখান থেকেই হিসাব হয়)
+    const loanAmount = Number(memberData.loan_amount) || 0;
+    if (loanAmount > 0) {
+      await addLoanRow(conn, result.insertId, { amount: loanAmount, given_at: joinedAt, note: 'ভর্তির সময়ের ঋণ' }, createdBy);
+    }
 
     return {
       id: result.insertId,
@@ -310,7 +317,7 @@ export async function updateMember(id, data) {
       data.nominee_name || null,
       data.nominee_phone || null,
       data.daily_amount ?? member.daily_amount,
-      data.loan_amount ?? member.loan_amount,
+      member.loan_amount, // ঋণ শুধু ঋণ প্রদান/মোছার মাধ্যমে বদলায়
       data.photo_path || null,
       data.joined_at || member.joined_at,
       newCollectorId,

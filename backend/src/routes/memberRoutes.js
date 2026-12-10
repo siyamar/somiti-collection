@@ -8,7 +8,8 @@ import {
   updateMemberStatus,
   getMemberTransactions,
 } from '../controllers/memberController.js';
-import { authMiddleware } from '../middleware/auth.js';
+import { getMemberLoans, giveLoan, deleteLoan } from '../controllers/loanController.js';
+import { authMiddleware, requireAdmin } from '../middleware/auth.js';
 import { upload, processPhoto } from '../middleware/upload.js';
 
 const router = Router();
@@ -23,5 +24,8 @@ router.get('/:id', getMemberById);
 router.put('/:id', upload.single('photo'), processPhoto, updateMember);
 router.patch('/:id/status', updateMemberStatus);
 router.get('/:id/transactions', getMemberTransactions);
+router.get('/:id/loans', getMemberLoans);
+router.post('/:id/loans', requireAdmin, giveLoan);
+router.delete('/:id/loans/:loanId', requireAdmin, deleteLoan);
 
 export default router;

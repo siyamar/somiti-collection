@@ -52,6 +52,20 @@ CREATE TABLE IF NOT EXISTS members (
   INDEX idx_members_phone (phone)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- ঋণ প্রদানের রেকর্ড; members.loan_amount = এই টেবিলের amount-এর যোগফল
+CREATE TABLE IF NOT EXISTS loans (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  member_id INT UNSIGNED NOT NULL,
+  amount DECIMAL(12,2) NOT NULL,
+  given_at DATE NOT NULL,
+  note VARCHAR(255) NULL,
+  created_by INT UNSIGNED NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (member_id) REFERENCES members(id),
+  FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL,
+  INDEX idx_loans_member (member_id, given_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS collection_days (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   collect_date DATE NOT NULL UNIQUE,

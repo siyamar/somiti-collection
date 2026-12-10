@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import api from '../api/client';
 import MemberDrawer from '../components/MemberDrawer';
+import MemberLoans from '../components/MemberLoans';
+import { useAuth } from '../context/AuthContext';
 import { formatCurrency, formatDate, formatShortDate, toBanglaDigits } from '../lib/format';
 import {
   ArrowLeft,
@@ -24,6 +26,7 @@ import {
 export default function MemberDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { isAdmin } = useAuth();
 
   const [member, setMember] = useState(null);
   const [transactions, setTransactions] = useState([]);
@@ -261,6 +264,8 @@ export default function MemberDetailPage() {
           </p>
         </div>
       </div>
+
+      <MemberLoans memberId={member.id} isAdmin={isAdmin} onChanged={fetchMember} />
 
       {/* Passbook / Transactions Table (Matches design/12 & 13) */}
       <div className="bg-white border border-line rounded-card p-6 no-print space-y-4">

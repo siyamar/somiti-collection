@@ -29,7 +29,7 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
   const [newAreaInput, setNewAreaInput] = useState('');
   const [isCustomArea, setIsCustomArea] = useState(false);
   const [joinedAt, setJoinedAt] = useState('');
-  const [dailyAmount, setDailyAmount] = useState('50');
+  const [dailyAmount, setDailyAmount] = useState('0');
   const [loanAmount, setLoanAmount] = useState('0');
   const [collectorId, setCollectorId] = useState('');
   const [collectors, setCollectors] = useState([]);
@@ -62,7 +62,7 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
       setPhone(member.phone || '');
       setNid(member.nid || '');
       setArea(member.area || '');
-      setDailyAmount(String(member.daily_amount || '50'));
+      setDailyAmount(String(Number(member.daily_amount) || 0));
       setLoanAmount(String(Number(member.loan_amount) || 0));
       setCollectorId(member.collector_id ? String(member.collector_id) : '');
       setJoinedAt(member.joined_at ? member.joined_at.split('T')[0] : '');
@@ -107,7 +107,7 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
     setArea('');
     setIsCustomArea(false);
     setNewAreaInput('');
-    setDailyAmount('50');
+    setDailyAmount('0');
     setLoanAmount('0');
     setCollectorId('');
     setPhotoFile(null);
@@ -170,7 +170,7 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
     if (nomineeName.trim()) formData.append('nominee_name', nomineeName.trim());
     if (nomineePhone.trim()) formData.append('nominee_phone', nomineePhone.trim());
     formData.append('daily_amount', dailyAmount || '0');
-    formData.append('loan_amount', loanAmount || '0');
+    if (!isEdit) formData.append('loan_amount', loanAmount || '0');
     if (joinedAt) formData.append('joined_at', joinedAt);
     if (collectorId) formData.append('collector_id', collectorId);
 
@@ -566,7 +566,7 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
 
                   <div>
                     <label className="block text-xs font-semibold text-ink-light mb-1">
-                      মোট ঋণ (না থাকলে ০)
+                      {isEdit ? 'মোট ঋণ' : 'ভর্তির সময় ঋণ (না থাকলে ০)'}
                     </label>
                     <div className="relative">
                       <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-ink-muted">
@@ -577,10 +577,16 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
                         min="0"
                         step="any"
                         value={loanAmount}
+                        readOnly={isEdit}
                         onChange={(e) => setLoanAmount(e.target.value)}
-                        className="w-full h-input pl-8 pr-3 bg-paper border border-line rounded-input text-sm font-mono-num font-semibold text-forest focus:outline-none focus:border-forest"
+                        className={`w-full h-input pl-8 pr-3 bg-paper border border-line rounded-input text-sm font-mono-num font-semibold text-forest focus:outline-none focus:border-forest ${isEdit ? 'opacity-70 cursor-not-allowed' : ''}`}
                       />
                     </div>
+                    {isEdit && (
+                      <p className="text-[11px] text-ink-muted mt-1">
+                        নতুন ঋণ দিতে সদস্যের পাতার "ঋণ" অংশে "ঋণ দিন" ব্যবহার করুন।
+                      </p>
+                    )}
                   </div>
 
                   <div>
