@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import api from '../api/client';
 import MemberDrawer from '../components/MemberDrawer';
@@ -361,9 +362,32 @@ export default function MemberDetailPage() {
       </div>
 
       {/* Printable A4 Passbook Modal (Matches design/13-passbook.png) */}
-      {isPrintOpen && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 flex items-center justify-center p-4">
-          <div className="bg-white rounded-card w-full max-w-3xl p-8 relative print:p-0 print:border-none print:shadow-none">
+      {isPrintOpen && createPortal(
+        <div className="member-print-modal fixed inset-0 z-50 overflow-y-auto bg-black/60 flex items-start justify-center p-4">
+          <style>{`
+            @media print {
+              @page { size: A4; margin: 0; }
+              html, body { background: #fff !important; }
+              body > #root { display: none !important; }
+              .member-print-modal {
+                position: static !important;
+                display: block !important;
+                overflow: visible !important;
+                background: none !important;
+                padding: 0 !important;
+              }
+              .member-print-modal .no-print { display: none !important; }
+              .member-print-card {
+                max-width: none !important;
+                border-radius: 0 !important;
+                box-shadow: none !important;
+                padding: 12mm !important;
+              }
+              .member-print-doc { border: none !important; padding: 0 !important; }
+              * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            }
+          `}</style>
+          <div className="member-print-card bg-white rounded-card w-full max-w-3xl p-8 my-auto relative">
             {/* Modal action bar (Hidden when printing) */}
             <div className="flex items-center justify-between pb-4 mb-6 border-b border-line no-print">
               <h3 className="font-serif-bn font-bold text-lg text-ink">
@@ -389,7 +413,7 @@ export default function MemberDetailPage() {
             </div>
 
             {/* Printable Document (Matches design/13-passbook.png exactly) */}
-            <div className="p-6 border border-line rounded-lg print:border-none print:p-0 font-sans text-ink">
+            <div className="member-print-doc p-6 border border-line rounded-lg font-sans text-ink">
               {/* Header */}
               <div className="flex items-start justify-between border-b-2 border-forest pb-4 mb-4">
                 <div className="flex items-center gap-3">
@@ -522,7 +546,8 @@ export default function MemberDetailPage() {
               </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Edit Drawer */}
