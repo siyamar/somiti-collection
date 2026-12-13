@@ -1,5 +1,6 @@
 import express from 'express';
 import { ZodError } from 'zod';
+import multer from 'multer';
 import helmet from 'helmet';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
@@ -121,6 +122,15 @@ app.use((err, req, res, next) => {
         fields: err.flatten().fieldErrors,
       },
     });
+  }
+  // ফাইল আপলোডের সীমা পার হলে
+  if (err instanceof multer.MulterError) {
+    const messages = {
+      LIMIT_FILE_SIZE: 'ফাইল অনেক বড়। ছবি সর্বোচ্চ 2 MB, কাগজপত্র সর্বোচ্চ 8 MB হতে পারবে।',
+      LIMIT_FILE_COUNT: 'একবারে সর্বোচ্চ 10টি ফাইল আপলোড করা যাবে।',
+      LIMIT_UNEXPECTED_FILE: 'একবারে সর্বোচ্চ 10টি ফাইল আপলোড করা যাবে।',
+    };
+    return res.status(400).json({ error: { message: messages[err.code] || 'ফাইল আপলোড করতে সমস্যা হয়েছে।' } });
   }
   console.error('Unhandled API Error:', err);
   const status = err.status || 500;

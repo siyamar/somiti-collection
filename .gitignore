@@ -16,6 +16,7 @@ build/
 # Uploaded member photos
 backend/uploads/*
 !backend/uploads/.gitkeep
+backend/uploads_documents/
 
 # Logs and system files
 *.log

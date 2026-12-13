@@ -219,6 +219,13 @@ export default function MemberDetailPage() {
 
               {member.guarantor_name && (
                 <div className="text-xs text-ink-muted mt-1">
+                  {member.guarantor_photo_path && (
+                    <img
+                      src={member.guarantor_photo_path}
+                      alt="জামিনদারের ছবি"
+                      className="inline-block w-5 h-5 rounded-full object-cover border border-line mr-1.5 align-middle"
+                    />
+                  )}
                   জামিনদার: <strong>{member.guarantor_name}</strong>
                   {member.guarantor_relation ? ` (${member.guarantor_relation})` : ''}
                   {member.guarantor_phone && (

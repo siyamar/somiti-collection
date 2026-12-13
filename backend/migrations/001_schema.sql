@@ -39,6 +39,7 @@ CREATE TABLE IF NOT EXISTS members (
   guarantor_phone VARCHAR(11) NULL,
   guarantor_nid VARCHAR(20) NULL,
   guarantor_member_code VARCHAR(20) NULL,
+  guarantor_photo_path VARCHAR(255) NULL,
   daily_kisti DECIMAL(12,2) NOT NULL DEFAULT 0,
   daily_savings DECIMAL(12,2) NOT NULL DEFAULT 0,
   daily_amount DECIMAL(12,2) NOT NULL DEFAULT 0,
@@ -75,6 +76,22 @@ CREATE TABLE IF NOT EXISTS loans (
   FOREIGN KEY (member_id) REFERENCES members(id),
   FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL,
   INDEX idx_loans_member (member_id, given_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- সদস্যের কাগজপত্রের স্ক্যান; ডাউনলোডের নাম <সদস্য কোড>-<seq>
+CREATE TABLE IF NOT EXISTS member_documents (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  member_id INT UNSIGNED NOT NULL,
+  seq INT UNSIGNED NOT NULL,
+  file_name VARCHAR(255) NOT NULL,
+  mime_type VARCHAR(100) NOT NULL,
+  size_bytes INT UNSIGNED NOT NULL DEFAULT 0,
+  original_name VARCHAR(255) NULL,
+  uploaded_by INT UNSIGNED NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (member_id) REFERENCES members(id),
+  FOREIGN KEY (uploaded_by) REFERENCES users(id) ON DELETE SET NULL,
+  UNIQUE KEY uq_member_documents_seq (member_id, seq)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS collection_days (

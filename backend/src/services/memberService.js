@@ -80,9 +80,9 @@ export async function createMember(memberData, createdBy) {
         member_code, name, phone, nid, area, address,
         nominee_name, nominee_phone,
         guarantor_name, guarantor_relation, guarantor_phone, guarantor_nid, guarantor_member_code,
-        daily_amount, loan_amount, photo_path,
+        guarantor_photo_path, daily_amount, loan_amount, photo_path,
         status, joined_at, collector_id, created_by
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)`,
       [
         memberCode,
         memberData.name,
@@ -97,6 +97,7 @@ export async function createMember(memberData, createdBy) {
         memberData.guarantor_phone || null,
         memberData.guarantor_nid || null,
         memberData.guarantor_member_code || null,
+        memberData.guarantor_photo_path || null,
         memberData.daily_amount || 0,
         0,
         memberData.photo_path || null,
@@ -183,6 +184,7 @@ export async function getMembers({ q, area, status, collector_id, page = 1, limi
       m.guarantor_phone,
       m.guarantor_nid,
       m.guarantor_member_code,
+      m.guarantor_photo_path,
       m.daily_amount,
       m.daily_kisti,
       m.daily_savings,
@@ -343,6 +345,7 @@ export async function updateMember(id, data) {
       guarantor_phone = ?,
       guarantor_nid = ?,
       guarantor_member_code = ?,
+      guarantor_photo_path = COALESCE(?, guarantor_photo_path),
       daily_amount = ?,
       loan_amount = ?,
       photo_path = COALESCE(?, photo_path),
@@ -363,6 +366,7 @@ export async function updateMember(id, data) {
       data.guarantor_phone || null,
       data.guarantor_nid || null,
       data.guarantor_member_code || null,
+      data.guarantor_photo_path || null,
       data.daily_amount ?? member.daily_amount,
       member.loan_amount, // ঋণ শুধু ঋণ প্রদান/মোছার মাধ্যমে বদলায়
       data.photo_path || null,

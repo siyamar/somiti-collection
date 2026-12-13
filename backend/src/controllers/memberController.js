@@ -95,9 +95,8 @@ export async function getAreas(req, res, next) {
 export async function createMember(req, res, next) {
   try {
     const validatedData = createMemberSchema.parse(req.body);
-    if (req.file?.savedPath) {
-      validatedData.photo_path = req.file.savedPath;
-    }
+    if (req.savedPhotos?.photo) validatedData.photo_path = req.savedPhotos.photo;
+    if (req.savedPhotos?.guarantor_photo) validatedData.guarantor_photo_path = req.savedPhotos.guarantor_photo;
 
     const member = await memberService.createMember(validatedData, req.user.id);
     return res.status(201).json({
@@ -127,9 +126,8 @@ export async function getMemberById(req, res, next) {
 export async function updateMember(req, res, next) {
   try {
     const validatedData = updateMemberSchema.parse(req.body);
-    if (req.file?.savedPath) {
-      validatedData.photo_path = req.file.savedPath;
-    }
+    if (req.savedPhotos?.photo) validatedData.photo_path = req.savedPhotos.photo;
+    if (req.savedPhotos?.guarantor_photo) validatedData.guarantor_photo_path = req.savedPhotos.guarantor_photo;
 
     const member = await memberService.updateMember(
       parseInt(req.params.id, 10),

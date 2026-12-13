@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import api from '../api/client';
+import MemberDocuments, { DocumentViewer } from './MemberDocuments';
 import { X, Upload, AlertCircle, CheckCircle2, User, Phone, MapPin, Calendar, DollarSign, Image } from 'lucide-react';
 
 // ডিফল্ট হিসেবে একই array; প্রতি রেন্ডারে নতুন [] দিলে নিচের effect ফর্ম বারবার রিসেট করে
@@ -30,6 +31,12 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
   const [guarantorPhone, setGuarantorPhone] = useState('');
   const [guarantorNid, setGuarantorNid] = useState('');
   const [guarantorMemberCode, setGuarantorMemberCode] = useState('');
+  const [guarantorPhotoFile, setGuarantorPhotoFile] = useState(null);
+  const [guarantorPhotoPreview, setGuarantorPhotoPreview] = useState(null);
+  const [guarantorPhotoOpen, setGuarantorPhotoOpen] = useState(false);
+
+  // নতুন সদস্যের কাগজপত্র: সদস্য সেভ হওয়ার পর আপলোড হয়
+  const [pendingDocuments, setPendingDocuments] = useState([]);
 
   const [area, setArea] = useState('');
   const [newAreaInput, setNewAreaInput] = useState('');
@@ -79,6 +86,8 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
       setGuarantorPhone(member.guarantor_phone || '');
       setGuarantorNid(member.guarantor_nid || '');
       setGuarantorMemberCode(member.guarantor_member_code || '');
+      setGuarantorPhotoFile(null);
+      setGuarantorPhotoPreview(member.guarantor_photo_path || null);
 
       // Parse address parts if stored as comma separated
       if (member.address) {
@@ -120,6 +129,9 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
     setGuarantorPhone('');
     setGuarantorNid('');
     setGuarantorMemberCode('');
+    setGuarantorPhotoFile(null);
+    setGuarantorPhotoPreview(null);
+    setPendingDocuments([]);
     setArea('');
     setIsCustomArea(false);
     setNewAreaInput('');
@@ -147,6 +159,20 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
     reader.onloadend = () => {
       setPhotoPreview(reader.result);
     };
+    reader.readAsDataURL(file);
+  };
+
+  const handleGuarantorPhotoChange = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      setError('জামিনদারের ছবির আকার সর্বোচ্চ 2 মেগাবাইট (2MB) হতে পারবে।');
+      return;
+    }
+    setGuarantorPhotoFile(file);
+    const reader = new FileReader();
+    reader.onloadend = () => setGuarantorPhotoPreview(reader.result);
     reader.readAsDataURL(file);
   };
 
@@ -198,6 +224,9 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
     if (photoFile) {
       formData.append('photo', photoFile);
     }
+    if (guarantorPhotoFile) {
+      formData.append('guarantor_photo', guarantorPhotoFile);
+    }
 
     setLoading(true);
     try {
@@ -207,9 +236,24 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
         });
         setSuccess('সদস্যের তথ্য সফলভাবে হালনাগাদ হয়েছে!');
       } else {
-        await api.post('/members', formData, {
+        const res = await api.post('/members', formData, {
           headers: { 'Content-Type': 'multipart/form-data' },
         });
+        const newId = res.data?.member?.id;
+        if (newId && pendingDocuments.length > 0) {
+          const docsForm = new FormData();
+          pendingDocuments.forEach((f) => docsForm.append('documents', f));
+          try {
+            await api.post(`/members/${newId}/documents`, docsForm, {
+              headers: { 'Content-Type': 'multipart/form-data' },
+            });
+          } catch (docErr) {
+            // সদস্য ভর্তি হয়ে গেছে; কাগজ পরে সদস্যের "সম্পাদনা" থেকে যোগ করা যাবে
+            onSaved();
+            setError(`সদস্য ভর্তি হয়েছে, কিন্তু কাগজপত্র আপলোড হয়নি: ${docErr.response?.data?.error?.message || 'আবার চেষ্টা করুন'}`);
+            return;
+          }
+        }
         setSuccess('নতুন সদস্য সফলভাবে ভর্তি করা হয়েছে!');
       }
 
@@ -233,7 +277,7 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden bg-black/40 backdrop-blur-xs flex justify-end">
+    <div className="fixed inset-0 !m-0 z-50 overflow-clip bg-black/40 backdrop-blur-xs flex justify-end">
       <div className="w-full max-w-4xl bg-paper h-full flex flex-col shadow-2xl animate-in slide-in-from-right duration-200">
         {/* Drawer Header */}
         <div className="bg-white border-b border-line px-6 py-4 flex items-center justify-between shrink-0">
@@ -583,6 +627,59 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
                       className="w-full h-input px-3 bg-paper border border-line rounded-input text-sm font-mono-num text-ink focus:outline-none focus:border-forest"
                     />
                   </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-ink-light mb-1">
+                      জামিনদারের ছবি
+                    </label>
+                    <div className="h-input flex items-center gap-2.5 px-1.5 bg-paper border border-dashed border-line rounded-input hover:border-forest transition-colors">
+                      {guarantorPhotoPreview && (
+                        // ছবিতে ক্লিক করলে বড় করে দেখায়
+                        <button
+                          type="button"
+                          onClick={() => setGuarantorPhotoOpen(true)}
+                          title="বড় করে দেখুন"
+                          className="h-[calc(100%-8px)] aspect-square shrink-0 rounded-md border border-line overflow-hidden hover:ring-2 hover:ring-forest/40 transition"
+                        >
+                          <img src={guarantorPhotoPreview} alt="জামিনদারের ছবি" className="w-full h-full object-cover" />
+                        </button>
+                      )}
+                      {/* relative: লুকানো ইনপুট এই বক্সের ভেতরেই থাকে, নইলে ফাইল বাছাইয়ের পর ড্রয়ার সরে যায় */}
+                      <label className="relative flex-1 min-w-0 h-full flex items-center gap-2.5 cursor-pointer group">
+                        <input
+                          type="file"
+                          accept="image/png, image/jpeg, image/jpg, image/webp"
+                          onChange={handleGuarantorPhotoChange}
+                          className="sr-only"
+                        />
+                        {!guarantorPhotoPreview && (
+                          <span className="h-[calc(100%-8px)] aspect-square shrink-0 rounded-md bg-mint text-forest flex items-center justify-center group-hover:scale-105 transition-transform">
+                            <Upload className="w-4 h-4" />
+                          </span>
+                        )}
+                        <span className="text-xs text-ink-light leading-tight min-w-0">
+                          <span className="block font-medium text-forest truncate group-hover:underline">
+                            {guarantorPhotoPreview ? 'ছবি বদলান' : 'ছবি আপলোড'}
+                          </span>
+                          <span className="block text-[10px] text-ink-muted font-mono-num">JPG / PNG, 2 MB</span>
+                        </span>
+                      </label>
+                    </div>
+                    {guarantorPhotoOpen && guarantorPhotoPreview && (
+                      <DocumentViewer
+                        items={[{
+                          key: 'guarantor',
+                          name: `জামিনদারের ছবি${guarantorName.trim() ? ` · ${guarantorName.trim()}` : ''}`,
+                          src: guarantorPhotoPreview,
+                          pdf: false,
+                          downloadName: `${memberCode.trim() || 'member'}-guarantor.jpg`,
+                        }]}
+                        index={0}
+                        onIndexChange={() => {}}
+                        onClose={() => setGuarantorPhotoOpen(false)}
+                      />
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -782,6 +879,14 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
                 <strong className="text-forest block mb-1">ডুপ্লিকেট যাচাই:</strong>
                 একই মোবাইল বা NID দিয়ে অন্য কোনো সদস্য ভর্তি থাকলে সিস্টেম স্বয়ংক্রিয়ভাবে সতর্ক করবে।
               </div>
+
+              {/* সদস্যের কাগজপত্র */}
+              <MemberDocuments
+                memberId={member?.id}
+                memberCode={memberCode}
+                pendingFiles={pendingDocuments}
+                onPendingChange={setPendingDocuments}
+              />
             </div>
           </div>
         </div>
