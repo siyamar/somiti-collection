@@ -3,7 +3,7 @@
  * Only logs formatted SMS details to console and returns a simulated success response.
  */
 export async function sendFakeSms({ phone, message, senderId }) {
-  const timestamp = new Date().toLocaleTimeString('bn-BD', { hour12: true });
+  const timestamp = new Date().toLocaleTimeString('bn-BD-u-nu-latn', { hour12: true });
   console.log(`\n================== 📨 [FAKE SMS GATEWAY] ==================`);
   console.log(`⏰ Time: ${timestamp}`);
   console.log(`📱 To: +88${phone}`);

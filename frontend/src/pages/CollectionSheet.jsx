@@ -64,14 +64,14 @@ export const goToFinalSubmit = () => {
 };
 
 /* ---------------------------- helpers ----------------------------- */
-const bnNum = new Intl.NumberFormat("bn-BD");
+const bnNum = new Intl.NumberFormat("bn-BD-u-nu-latn");
 const taka = (n) => "৳ " + bnNum.format(Number(n) || 0);
 const bn = (n) => bnNum.format(Number(n) || 0);
 const toEn = (s) => String(s).replace(/[০-৯]/g, (d) => "০১২৩৪৫৬৭৮৯".indexOf(d));
 const clean = (s) => toEn(s).replace(/[^0-9]/g, "");
 const todayISO = () => new Date(Date.now() + 6 * 3600e3).toISOString().slice(0, 10); // Asia/Dhaka
 const bnDate = (iso) =>
-  new Date(iso + "T00:00:00").toLocaleDateString("bn-BD", {
+  new Date(iso + "T00:00:00").toLocaleDateString("bn-BD-u-nu-latn", {
     weekday: "long", day: "numeric", month: "long", year: "numeric",
   });
 
@@ -157,10 +157,10 @@ export default function CollectionSheet() {
     const id = row.member_id;
     if (busy[id] || readonly) return;
     const v = values[id] || { inst: "", sav: "" };
-    // দুটো ঘরই খালি হলে ভুল করে সাবমিট আটকাও; টাকা না দিলে ০ লিখতে হবে
+    // দুটো ঘরই খালি হলে ভুল করে সাবমিট আটকাও; টাকা না দিলে 0 লিখতে হবে
     if (v.inst === "" && v.sav === "") {
       setErrors((p) => ({ ...p, [id]: true }));
-      setToast({ ok: false, text: `${row.name}-এর কিস্তি বা সঞ্চয় লিখুন (টাকা না দিলে ০ লিখুন)` });
+      setToast({ ok: false, text: `${row.name}-এর কিস্তি বা সঞ্চয় লিখুন (টাকা না দিলে 0 লিখুন)` });
       focus(id, "inst");
       return;
     }
@@ -483,7 +483,7 @@ function Figure({ label, value, change, warn }) {
 }
 function toBnInput(v) {
   if (v === undefined || v === null || v === "") return "";
-  return String(v).replace(/[0-9]/g, (d) => "০১২৩৪৫৬৭৮৯"[d]);
+  return String(v).replace(/[০-৯]/g, (d) => "০১২৩৪৫৬৭৮৯".indexOf(d));
 }
 function Th({ children, right }) {
   return (

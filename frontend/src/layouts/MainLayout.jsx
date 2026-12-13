@@ -170,7 +170,7 @@ export default function MainLayout() {
             <span>সার্ভার সক্রিয়</span>
           </div>
           <div className="text-[10px] text-mint/50 mt-1 font-mono-num">
-            ভার্সন ১.০ · ঢাকা
+            ভার্সন 1.0 · ঢাকা
           </div>
         </div>
       </aside>

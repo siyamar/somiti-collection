@@ -19,7 +19,7 @@ export default function ChangePasswordModal({ isOpen, onClose, forced = false })
     setSuccess('');
 
     if (newPassword.length < 6) {
-      setError('নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।');
+      setError('নতুন পাসওয়ার্ড কমপক্ষে 6 অক্ষরের হতে হবে।');
       return;
     }
 
@@ -105,7 +105,7 @@ export default function ChangePasswordModal({ isOpen, onClose, forced = false })
 
           <div>
             <label className="block text-xs font-semibold text-ink-light mb-1">
-              নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর) <span className="text-brick">*</span>
+              নতুন পাসওয়ার্ড (কমপক্ষে 6 অক্ষর) <span className="text-brick">*</span>
             </label>
             <input
               type="password"
@@ -113,7 +113,7 @@ export default function ChangePasswordModal({ isOpen, onClose, forced = false })
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               className="w-full h-input px-3 bg-paper border border-line rounded-input focus:outline-none focus:border-forest text-sm font-sans"
-              placeholder="কমপক্ষে ৬ অক্ষরের নতুন পাসওয়ার্ড"
+              placeholder="কমপক্ষে 6 অক্ষরের নতুন পাসওয়ার্ড"
             />
           </div>
 

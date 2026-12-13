@@ -4,10 +4,10 @@ import { Link } from "react-router-dom";
 import { X, Loader2, ExternalLink } from "lucide-react";
 import client from "../api/client";
 
-const bnNum = new Intl.NumberFormat("bn-BD");
+const bnNum = new Intl.NumberFormat("bn-BD-u-nu-latn");
 const taka = (n) => "৳ " + bnNum.format(Number(n) || 0);
 const bnDay = (d) =>
-  new Date(d).toLocaleDateString("bn-BD", { day: "numeric", month: "short", year: "numeric" });
+  new Date(d).toLocaleDateString("bn-BD-u-nu-latn", { day: "numeric", month: "short", year: "numeric" });
 
 export default function MemberLedgerModal({ member, onClose }) {
   const [rows, setRows] = useState([]);

@@ -20,14 +20,14 @@ import {
 } from "lucide-react";
 
 /* ---------------------------- helpers ----------------------------- */
-const bnNum = new Intl.NumberFormat("bn-BD");
+const bnNum = new Intl.NumberFormat("bn-BD-u-nu-latn");
 const taka = (n) => "৳ " + bnNum.format(Number(n) || 0);
 const bn = (n) => bnNum.format(Number(n) || 0);
 const toEn = (s) => String(s).replace(/[০-৯]/g, (d) => "০১২৩৪৫৬৭৮৯".indexOf(d));
 const clean = (s) => toEn(s).replace(/[^0-9]/g, "");
 const todayISO = () => new Date(Date.now() + 6 * 3600e3).toISOString().slice(0, 10);
 const bnDate = (iso) =>
-  new Date(iso + "T00:00:00").toLocaleDateString("bn-BD", {
+  new Date(iso + "T00:00:00").toLocaleDateString("bn-BD-u-nu-latn", {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -811,7 +811,7 @@ export default function DraftsPage() {
 /* --------------------------- small parts -------------------------- */
 function toBnInput(v) {
   if (v === undefined || v === null || v === "") return "";
-  return String(v).replace(/[0-9]/g, (d) => "০১২৩৪৫৬৭৮৯"[d]);
+  return String(v).replace(/[০-৯]/g, (d) => "০১২৩৪৫৬৭৮৯".indexOf(d));
 }
 
 function Th({ children, right, center }) {

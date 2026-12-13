@@ -95,7 +95,7 @@ export async function updateLogoPath(logoPath) {
 export async function queueTestSms({ phone, customMessage = null }) {
   const cleanPhone = String(phone).replace(/\D/g, '');
   if (!/^01[3-9]\d{8}$/.test(cleanPhone)) {
-    const err = new Error('সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন (যেমন: 01712345678)।');
+    const err = new Error('সঠিক 11 ডিজিটের মোবাইল নম্বর দিন (যেমন: 01712345678)।');
     err.status = 400;
     throw err;
   }

@@ -41,17 +41,17 @@ async function seedAdmin() {
 
   let phone = cliArgs.phone;
   while (!phone || !/^01[3-9]\d{8}$/.test(phone)) {
-    phone = await askQuestion('১১ ডিজিটের মোবাইল নম্বর (যেমন: 01712345678): ');
+    phone = await askQuestion('11 ডিজিটের মোবাইল নম্বর (যেমন: 01712345678): ');
     if (!/^01[3-9]\d{8}$/.test(phone)) {
-      console.log('⚠️ সঠিক ১১ ডিজিটের বাংলাদেশি মোবাইল নম্বর প্রদান করুন (যেমন: 017xxxxxxxx)');
+      console.log('⚠️ সঠিক 11 ডিজিটের বাংলাদেশি মোবাইল নম্বর প্রদান করুন (যেমন: 017xxxxxxxx)');
     }
   }
 
   let password = cliArgs.password;
   while (!password || password.length < 6) {
-    password = await askQuestion('পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর): ');
+    password = await askQuestion('পাসওয়ার্ড (কমপক্ষে 6 অক্ষর): ');
     if (password.length < 6) {
-      console.log('⚠️ পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে!');
+      console.log('⚠️ পাসওয়ার্ড কমপক্ষে 6 অক্ষরের হতে হবে!');
     }
   }
 

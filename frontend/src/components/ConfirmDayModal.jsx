@@ -117,7 +117,7 @@ export default function ConfirmDayModal({
             )}
           </div>
           <p className="text-[10px] text-ink-muted mt-2">
-            বাংলা SMS · ৬০-৭০ অক্ষর · ১টি SMS পার্ট প্রতি সদস্য
+            বাংলা SMS · 60-70 অক্ষর · 1টি SMS পার্ট প্রতি সদস্য
           </p>
         </div>
 

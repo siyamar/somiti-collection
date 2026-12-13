@@ -24,7 +24,7 @@ export default function LoginPage() {
     if (cleanPhone.startsWith('88')) cleanPhone = cleanPhone.slice(2);
 
     if (!/^01[3-9]\d{8}$/.test(cleanPhone)) {
-      setError('সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন (যেমন: 01700000000)');
+      setError('সঠিক 11 ডিজিটের মোবাইল নম্বর দিন (যেমন: 01700000000)');
       return;
     }
 
@@ -163,7 +163,7 @@ export default function LoginPage() {
               </label>
               <div className="relative flex items-center">
                 <span className="absolute left-3 text-xs font-mono-num text-ink-muted select-none">
-                  +৮৮
+                  +88
                 </span>
                 <input
                   type="tel"
@@ -233,11 +233,11 @@ export default function LoginPage() {
           {/* Security alert footnote */}
           <div className="mt-8 p-3.5 bg-brick-light text-brick border border-brick/20 rounded-btn flex items-center gap-2.5 text-xs">
             <Lock className="w-4 h-4 flex-shrink-0" />
-            <span>৫ বার ভুল পাসওয়ার্ড দিলে ১৫ মিনিটের জন্য লগইন বন্ধ থাকবে</span>
+            <span>5 বার ভুল পাসওয়ার্ড দিলে 15 মিনিটের জন্য লগইন বন্ধ থাকবে</span>
           </div>
 
           <div className="mt-12 text-center text-xs text-ink-muted">
-            © সবুজ বাংলা সমবায় সমিতি লিঃ · সংস্করণ ১.০
+            © সবুজ বাংলা সমবায় সমিতি লিঃ · সংস্করণ 1.0
           </div>
         </div>
       </div>

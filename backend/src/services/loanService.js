@@ -5,7 +5,7 @@ import { withTransaction } from '../db/tx.js';
 // members.loan_amount = এই সদস্যের loans.repay_amount-এর যোগফল (মোট পরিশোধযোগ্য), তাই কালেকশন
 // শিট/প্রিন্টের "বাকি ঋণ" হিসাব (loan_amount - নিশ্চিত কিস্তি) আগের মতোই চলে।
 // members.daily_kisti = loans.daily_kisti-এর যোগফল (কালেকশন শিটের নির্ধারিত কিস্তি)।
-// দৈনিক কিস্তি = পরিশোধের পরিমাণ ÷ (মেয়াদ মাস × ৩০ দিন), পূর্ণ টাকায় উপরের দিকে রাউন্ড।
+// দৈনিক কিস্তি = পরিশোধের পরিমাণ ÷ (মেয়াদ মাস × 30 দিন), পূর্ণ টাকায় উপরের দিকে রাউন্ড।
 
 export const DAYS_PER_MONTH = 30;
 
@@ -17,7 +17,7 @@ export function calcDailyKisti(repayAmount, months) {
 function addMonths(isoDate, months) {
   const [y, m, d] = isoDate.split('-').map(Number);
   const dt = new Date(Date.UTC(y, m - 1 + months, d));
-  // মাসের শেষ দিন ছাড়িয়ে গেলে (যেমন ৩১ জানুয়ারি + ১ মাস) সেই মাসের শেষ দিনে রাখা
+  // মাসের শেষ দিন ছাড়িয়ে গেলে (যেমন 31 জানুয়ারি + 1 মাস) সেই মাসের শেষ দিনে রাখা
   if (dt.getUTCDate() !== d) dt.setUTCDate(0);
   return dt.toISOString().split('T')[0];
 }

@@ -3,15 +3,15 @@ import { z } from 'zod';
 import pool from '../db/pool.js';
 
 export const createUserSchema = z.object({
-  name: z.string().min(2, { message: 'নাম কমপক্ষে ২ অক্ষরের হতে হবে' }),
-  phone: z.string().regex(/^01[3-9]\d{8}$/, { message: 'সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন' }),
-  password: z.string().min(6, { message: 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে' }),
+  name: z.string().min(2, { message: 'নাম কমপক্ষে 2 অক্ষরের হতে হবে' }),
+  phone: z.string().regex(/^01[3-9]\d{8}$/, { message: 'সঠিক 11 ডিজিটের মোবাইল নম্বর দিন' }),
+  password: z.string().min(6, { message: 'পাসওয়ার্ড কমপক্ষে 6 অক্ষরের হতে হবে' }),
   role: z.enum(['admin', 'collector'], { message: 'ভূমিকা admin অথবা collector হতে হবে' }),
 });
 
 export const updateUserSchema = z.object({
-  name: z.string().min(2, { message: 'নাম কমপক্ষে ২ অক্ষরের হতে হবে' }),
-  phone: z.string().regex(/^01[3-9]\d{8}$/, { message: 'সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন' }),
+  name: z.string().min(2, { message: 'নাম কমপক্ষে 2 অক্ষরের হতে হবে' }),
+  phone: z.string().regex(/^01[3-9]\d{8}$/, { message: 'সঠিক 11 ডিজিটের মোবাইল নম্বর দিন' }),
   role: z.enum(['admin', 'collector'], { message: 'ভূমিকা admin অথবা collector হতে হবে' }),
   is_active: z.boolean().or(z.number()).transform((val) => (val ? 1 : 0)).optional(),
 });

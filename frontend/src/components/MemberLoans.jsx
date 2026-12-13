@@ -57,7 +57,7 @@ export default function MemberLoans({ memberId, isAdmin, onChanged }) {
     e.preventDefault();
     setError('');
     if (!(Number(amount) > 0)) {
-      setError('ঋণের পরিমাণ ০-এর বেশি দিন');
+      setError('ঋণের পরিমাণ 0-এর বেশি দিন');
       return;
     }
     if (Number(repayAmount) < Number(amount)) {

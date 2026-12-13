@@ -7,10 +7,10 @@
 //            installment, savings,            // আজকের জমা; না দিলে null
 //            prev_installment, prev_savings }] } // আজকের আগের নিশ্চিত মোট
 
-const bnNum = new Intl.NumberFormat("bn-BD", { maximumFractionDigits: 0 });
+const bnNum = new Intl.NumberFormat("bn-BD-u-nu-latn", { maximumFractionDigits: 0 });
 const bn = (n) => bnNum.format(Number(n) || 0);
 const taka = (n) => "৳ " + bn(n);
-const digits = (s) => String(s).replace(/[0-9]/g, (d) => "০১২৩৪৫৬৭৮৯"[d]);
+const digits = (s) => String(s).replace(/[০-৯]/g, (d) => "০১২৩৪৫৬৭৮৯".indexOf(d));
 
 const MONTHS = ["জানুয়ারি", "ফেব্রুয়ারি", "মার্চ", "এপ্রিল", "মে", "জুন", "জুলাই", "আগস্ট", "সেপ্টেম্বর", "অক্টোবর", "নভেম্বর", "ডিসেম্বর"];
 const DAYS = ["রবিবার", "সোমবার", "মঙ্গলবার", "বুধবার", "বৃহস্পতিবার", "শুক্রবার", "শনিবার"];
@@ -32,7 +32,7 @@ function nowText() {
 const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-// টাকা থাকলে দেখাও, না দিলে (বা ০ হলে) ঘর ফাঁকা — হাতে লেখার জায়গা থাকবে
+// টাকা থাকলে দেখাও, না দিলে (বা 0 হলে) ঘর ফাঁকা — হাতে লেখার জায়গা থাকবে
 const cell = (n) => (n ? bn(n) : "");
 
 export function computeSheet(data) {
@@ -263,7 +263,7 @@ export async function downloadSheetPdf(data, opts = {}) {
         jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
         pagebreak: { mode: ["css", "legacy"], avoid: "tr" },
       })
-      // fixed wrapper নয়, ভেতরের শিট দাও — নইলে উচ্চতা ০ ধরে ফাঁকা PDF হয়। স্টাইল holder-এ থাকায় ডকুমেন্টে লাগানো থাকে
+      // fixed wrapper নয়, ভেতরের শিট দাও — নইলে উচ্চতা 0 ধরে ফাঁকা PDF হয়। স্টাইল holder-এ থাকায় ডকুমেন্টে লাগানো থাকে
       .from(holder.querySelector(".ps"))
       .save();
   } finally {

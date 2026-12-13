@@ -1,4 +1,5 @@
 import express from 'express';
+import { ZodError } from 'zod';
 import helmet from 'helmet';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
@@ -112,6 +113,15 @@ app.use('/api', (req, res) => {
 
 // Centralized error handling middleware
 app.use((err, req, res, next) => {
+  // কন্ট্রোলারে schema.parse() ভুল ইনপুট পেলে 500 নয়, প্রথম ভুলের বাংলা মেসেজসহ 400
+  if (err instanceof ZodError) {
+    return res.status(400).json({
+      error: {
+        message: err.errors[0]?.message || 'ইনপুট তথ্যে ভুল রয়েছে',
+        fields: err.flatten().fieldErrors,
+      },
+    });
+  }
   console.error('Unhandled API Error:', err);
   const status = err.status || 500;
   const message = err.message || 'সার্ভারে একটি অভ্যন্তরীণ ত্রুটি ঘটেছে। অনুগ্রহ করে আবার চেষ্টা করুন।';

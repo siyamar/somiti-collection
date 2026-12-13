@@ -13,14 +13,14 @@ import {
   EyeOff,
 } from 'lucide-react';
 
-// ০১৭১১০০০১১১ → ০১৭১১-০০০১১১
+// 01711000111 → 01711-000111
 const formatPhone = (phone) => {
   if (!phone) return '';
   const p = String(phone);
   return toBanglaDigits(p.length === 11 ? `${p.slice(0, 5)}-${p.slice(5)}` : p);
 };
 
-// "আজ দুপুর ১২:৪০", "গতকাল সকাল ৯:০৫", "৫ দিন আগে", "২ মাস আগে", "১ বছর আগে"
+// "আজ দুপুর 12:40", "গতকাল সকাল 9:05", "5 দিন আগে", "2 মাস আগে", "1 বছর আগে"
 const formatRelativeTime = (value) => {
   if (!value) return null;
   const d = new Date(value);
@@ -632,12 +632,12 @@ export default function UsersPage() {
 
               <div>
                 <label className={labelClass}>
-                  সাময়িক পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর) <span className="text-brick">*</span>
+                  সাময়িক পাসওয়ার্ড (কমপক্ষে 6 অক্ষর) <span className="text-brick">*</span>
                 </label>
                 <PasswordInput
                   value={formPassword}
                   onChange={(e) => setFormPassword(e.target.value)}
-                  placeholder="কমপক্ষে ৬ অক্ষরের পাসওয়ার্ড"
+                  placeholder="কমপক্ষে 6 অক্ষরের পাসওয়ার্ড"
                 />
                 <p className="text-[11px] text-ink-muted mt-1">
                   এই পাসওয়ার্ডটি ব্যবহারকারীকে জানিয়ে দিন। প্রথম লগইনে তাকে নিজের নতুন পাসওয়ার্ড সেট করতে হবে।

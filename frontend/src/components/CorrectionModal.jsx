@@ -40,7 +40,7 @@ export default function CorrectionModal({
     setError('');
 
     if (newKisti === '' || newSavings === '' || parsedKisti < 0 || parsedSavings < 0) {
-      setError('কিস্তি ও সঞ্চয় দুটোই ০ বা তার বেশি বৈধ সংখ্যা হতে হবে।');
+      setError('কিস্তি ও সঞ্চয় দুটোই 0 বা তার বেশি বৈধ সংখ্যা হতে হবে।');
       return;
     }
 
@@ -137,7 +137,7 @@ export default function CorrectionModal({
                   required
                   value={newKisti}
                   onChange={(e) => setNewKisti(e.target.value)}
-                  placeholder="যেমন: ১৫০"
+                  placeholder="যেমন: 150"
                   className="w-full pl-8 pr-3 py-2 bg-white border border-line rounded-btn text-sm font-mono-num text-ink focus:outline-none focus:border-forest focus:ring-1 focus:ring-forest"
                 />
               </div>
@@ -155,7 +155,7 @@ export default function CorrectionModal({
                   required
                   value={newSavings}
                   onChange={(e) => setNewSavings(e.target.value)}
-                  placeholder="যেমন: ৫০"
+                  placeholder="যেমন: 50"
                   className="w-full pl-8 pr-3 py-2 bg-white border border-line rounded-btn text-sm font-mono-num text-ink focus:outline-none focus:border-forest focus:ring-1 focus:ring-forest"
                 />
               </div>

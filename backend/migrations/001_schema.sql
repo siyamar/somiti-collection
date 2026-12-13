@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS users (
   is_active TINYINT(1) NOT NULL DEFAULT 1,
   must_change_password TINYINT(1) NOT NULL DEFAULT 1,
   token_version INT UNSIGNED NOT NULL DEFAULT 0,
-  -- পরপর ভুল পাসওয়ার্ডের সংখ্যা; ৫ বার হলে locked_until পর্যন্ত লক থাকে
+  -- পরপর ভুল পাসওয়ার্ডের সংখ্যা; 5 বার হলে locked_until পর্যন্ত লক থাকে
   failed_login_count TINYINT UNSIGNED NOT NULL DEFAULT 0,
   locked_until DATETIME NULL,
   last_login_at DATETIME NULL,
@@ -33,6 +33,12 @@ CREATE TABLE IF NOT EXISTS members (
   address VARCHAR(255) NULL,
   nominee_name VARCHAR(100) NULL,
   nominee_phone VARCHAR(11) NULL,
+  -- জামিনদার; সদস্য হলে guarantor_member_code-এ তার সদস্য কোড
+  guarantor_name VARCHAR(100) NULL,
+  guarantor_relation VARCHAR(50) NULL,
+  guarantor_phone VARCHAR(11) NULL,
+  guarantor_nid VARCHAR(20) NULL,
+  guarantor_member_code VARCHAR(20) NULL,
   daily_kisti DECIMAL(12,2) NOT NULL DEFAULT 0,
   daily_savings DECIMAL(12,2) NOT NULL DEFAULT 0,
   daily_amount DECIMAL(12,2) NOT NULL DEFAULT 0,

@@ -281,7 +281,7 @@ export default function ReportsPage() {
             }`}
           >
             <AlertTriangle className="w-4 h-4 text-wine" />
-            বকেয়া তালিকা (৩+ দিন)
+            বকেয়া তালিকা (3+ দিন)
           </button>
 
           <button
@@ -596,7 +596,7 @@ export default function ReportsPage() {
           {/* Top 3 KPI Cards (Matching design/20-defaulters.png) */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="p-5 bg-white border border-line rounded-card shadow-xs">
-              <span className="text-xs text-ink-light block">৩-৪ দিন বাকি</span>
+              <span className="text-xs text-ink-light block">3-4 দিন বাকি</span>
               <div className="my-1.5 flex items-baseline gap-2">
                 <span className="text-2xl font-bold font-serif-bn text-ink">
                   {duesData?.summary?.count_3_to_4 || 0}
@@ -607,7 +607,7 @@ export default function ReportsPage() {
             </div>
 
             <div className="p-5 bg-white border border-line rounded-card shadow-xs">
-              <span className="text-xs text-ink-light block">৫-৬ দিন বাকি</span>
+              <span className="text-xs text-ink-light block">5-6 দিন বাকি</span>
               <div className="my-1.5 flex items-baseline gap-2">
                 <span className="text-2xl font-bold font-serif-bn text-ochre">
                   {duesData?.summary?.count_5_to_6 || 0}
@@ -618,7 +618,7 @@ export default function ReportsPage() {
             </div>
 
             <div className="p-5 bg-white border border-wine/30 rounded-card shadow-xs bg-wine/5">
-              <span className="text-xs text-wine block font-medium">৭ দিন বা বেশি বাকি</span>
+              <span className="text-xs text-wine block font-medium">7 দিন বা বেশি বাকি</span>
               <div className="my-1.5 flex items-baseline gap-2">
                 <span className="text-2xl font-bold font-serif-bn text-wine">
                   {duesData?.summary?.count_7_plus || 0}
@@ -641,10 +641,10 @@ export default function ReportsPage() {
                   onChange={(e) => setMinDays(Number(e.target.value))}
                   className="h-input px-3 bg-paper border border-line rounded-btn text-xs text-ink focus:outline-none"
                 >
-                  <option value={1}>কমপক্ষে ১ দিন বাকি</option>
-                  <option value={3}>কমপক্ষে ৩ দিন বাকি</option>
-                  <option value={5}>কমপক্ষে ৫ দিন বাকি</option>
-                  <option value={7}>কমপক্ষে ৭ দিন বাকি</option>
+                  <option value={1}>কমপক্ষে 1 দিন বাকি</option>
+                  <option value={3}>কমপক্ষে 3 দিন বাকি</option>
+                  <option value={5}>কমপক্ষে 5 দিন বাকি</option>
+                  <option value={7}>কমপক্ষে 7 দিন বাকি</option>
                 </select>
               </div>
 

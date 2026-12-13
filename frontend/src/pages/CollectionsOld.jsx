@@ -977,7 +977,7 @@ export default function CollectionsPage() {
                               value={item.kisti_amount === '' ? '' : item.kisti_amount}
                               onChange={(e) => handleKistiChange(item.member_id, e.target.value)}
                               onKeyDown={(e) => handleKeyDown(e, idx)}
-                              placeholder="০"
+                              placeholder="0"
                               className={`w-24 px-2 py-1 text-right font-mono-num text-xs font-bold rounded border transition focus:outline-none focus:ring-1 ${
                                 curKisti === 0
                                   ? 'border-brick/40 bg-brick-light/10 text-brick focus:border-brick'
@@ -998,9 +998,9 @@ export default function CollectionsPage() {
                                 type="button"
                                 onClick={() => handleKistiChange(item.member_id, 0)}
                                 className="text-brick hover:underline font-medium"
-                                title="০ টাকা বসান"
+                                title="0 টাকা বসান"
                               >
-                                ০
+                                0
                               </button>
                             </div>
                           </div>
@@ -1021,7 +1021,7 @@ export default function CollectionsPage() {
                               step="1"
                               value={item.savings_amount === '' ? '' : item.savings_amount}
                               onChange={(e) => handleSavingsChange(item.member_id, e.target.value)}
-                              placeholder="০"
+                              placeholder="0"
                               className="w-24 px-2 py-1 text-right font-mono-num text-xs font-bold rounded border border-line bg-white text-ink focus:outline-none focus:border-forest"
                             />
                             <div className="flex items-center gap-1.5 mt-0.5 text-[10px]">
@@ -1336,7 +1336,7 @@ export default function CollectionsPage() {
                             step="1"
                             value={item.kisti_amount === '' ? '' : item.kisti_amount}
                             onChange={(e) => handleKistiChange(item.member_id, e.target.value)}
-                            placeholder="০"
+                            placeholder="0"
                             className="w-full h-10 px-3 text-right font-mono text-sm font-bold bg-white border border-line focus:border-forest rounded-btn text-ink focus:outline-none"
                           />
                           <div className="flex items-center gap-2 mt-1 text-[10px]">
@@ -1353,7 +1353,7 @@ export default function CollectionsPage() {
                               onClick={() => handleKistiChange(item.member_id, 0)}
                               className="text-brick hover:underline font-medium"
                             >
-                              ০
+                              0
                             </button>
                           </div>
                         </div>
@@ -1368,7 +1368,7 @@ export default function CollectionsPage() {
                             step="1"
                             value={item.savings_amount === '' ? '' : item.savings_amount}
                             onChange={(e) => handleSavingsChange(item.member_id, e.target.value)}
-                            placeholder="০"
+                            placeholder="0"
                             className="w-full h-10 px-3 text-right font-mono text-sm font-bold bg-white border border-line focus:border-forest rounded-btn text-ink focus:outline-none"
                           />
                           <div className="flex items-center gap-2 mt-1 text-[10px]">

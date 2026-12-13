@@ -193,7 +193,7 @@ export default function SettingsPage() {
   // Send Test SMS
   const handleSendTestSms = async () => {
     if (!testPhone.trim()) {
-      setTestResult({ success: false, message: 'একটি ১১ ডিজিটের মোবাইল নম্বর দিন।' });
+      setTestResult({ success: false, message: 'একটি 11 ডিজিটের মোবাইল নম্বর দিন।' });
       return;
     }
     try {
@@ -242,9 +242,9 @@ export default function SettingsPage() {
   const sampleData = {
     name: 'রহিমা বেগম',
     member_code: 'M-0001',
-    date: '১৬/১০/২০২৬',
-    amount: '১০০',
-    total: '৪,৮৫০',
+    date: '16/10/2026',
+    amount: '100',
+    total: '4,850',
     org: formData.org_short || 'সবুজ বাংলা',
   };
 
@@ -422,7 +422,7 @@ export default function SettingsPage() {
                   প্রতিষ্ঠানের লোগো
                 </h3>
                 <p className="text-xs text-ink-light mb-4">
-                  সাইডবার, লগইন স্ক্রিন এবং প্রিন্টেবল হিসাব বিবরণীতে এই লোগো ব্যবহৃত হবে (PNG বা JPG, সর্বোচ্চ ২ মেগাবাইট)
+                  সাইডবার, লগইন স্ক্রিন এবং প্রিন্টেবল হিসাব বিবরণীতে এই লোগো ব্যবহৃত হবে (PNG বা JPG, সর্বোচ্চ 2 মেগাবাইট)
                 </p>
 
                 <div className="flex flex-col sm:flex-row items-center gap-6">
@@ -539,7 +539,7 @@ export default function SettingsPage() {
                       value={formData.org_phone}
                       onChange={handleChange}
                       className="w-full h-input px-3 bg-paper border border-line rounded-btn text-sm text-ink focus:outline-none focus:border-forest"
-                      placeholder="০১৭১১-২২৩৩৪৪"
+                      placeholder="01711-223344"
                     />
                   </div>
                 </div>
@@ -683,7 +683,7 @@ export default function SettingsPage() {
                     <div className="px-3 py-2.5 bg-paper/60 border border-line rounded-btn text-xs text-ink leading-relaxed">
                       নিজে থেকে কিছু যায় না।{' '}
                       <span className="font-semibold">SMS পাঠান</span>{' '}
-                      পাতা থেকে প্রতি ক্লিকে ১০, ২০ বা ৫০টি করে পাঠাতে হয়।
+                      পাতা থেকে প্রতি ক্লিকে 10, 20 বা 50টি করে পাঠাতে হয়।
                     </div>
                   </div>
                 </div>
@@ -693,7 +693,7 @@ export default function SettingsPage() {
                   <div className="flex items-center gap-2 w-full md:max-w-md">
                     <input
                       type="text"
-                      placeholder="০১৭১২-৩৪৫৬৭৮"
+                      placeholder="01712-345678"
                       value={testPhone}
                       onChange={(e) => setTestPhone(e.target.value)}
                       className="h-input px-3 bg-paper border border-line rounded-btn text-xs text-ink focus:outline-none focus:border-forest w-48 shrink-0"
@@ -833,7 +833,7 @@ export default function SettingsPage() {
                       SMS পার্ট:{' '}
                       <strong className="text-forest font-bold">{smsParts}টি</strong>{' '}
                       <span className="text-[10px] text-ink-light">
-                        ({isUnicode ? 'প্রতি পার্টে ৬৭ অক্ষর' : 'প্রতি পার্টে ১৫৩ অক্ষর'})
+                        ({isUnicode ? 'প্রতি পার্টে 67 অক্ষর' : 'প্রতি পার্টে 153 অক্ষর'})
                       </span>
                     </span>
                   </div>
@@ -873,7 +873,7 @@ export default function SettingsPage() {
                       খরচ বাঁচানোর টিপস:
                     </div>
                     <p>
-                      খরচ বাঁচাতে চাইলে ইংরেজি অক্ষরে লিখতে পারেন (১ পার্টে ১৬০ অক্ষর)। যেমন:{' '}
+                      খরচ বাঁচাতে চাইলে ইংরেজি অক্ষরে লিখতে পারেন (1 পার্টে 160 অক্ষর)। যেমন:{' '}
                       <span className="font-mono text-ink">
                         {sampleData.name}, 16/10 joma 100, mot sonchoy 4850. -Sobuj Bangla
                       </span>
@@ -909,7 +909,7 @@ export default function SettingsPage() {
                         <div className="font-bold text-sm text-ink">
                           {formData.sms_sender_id || formData.org_short || 'সবুজ বাংলা'}
                         </div>
-                        <div className="text-[10px] text-ink-light">আজ ৫:০৫ অপরাহ্ন</div>
+                        <div className="text-[10px] text-ink-light">আজ 5:05 অপরাহ্ন</div>
                       </div>
 
                       {/* Live SMS Message Bubble */}
@@ -1073,7 +1073,7 @@ export default function SettingsPage() {
                             )}
                           </td>
                           <td className="py-3 px-4 text-ink-light whitespace-nowrap">
-                            {new Date(log.created_at).toLocaleString('bn-BD', {
+                            {new Date(log.created_at).toLocaleString('bn-BD-u-nu-latn', {
                               dateStyle: 'short',
                               timeStyle: 'short',
                             })}

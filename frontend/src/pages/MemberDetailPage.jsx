@@ -216,6 +216,22 @@ export default function MemberDetailPage() {
                   </span>
                 )}
               </div>
+
+              {member.guarantor_name && (
+                <div className="text-xs text-ink-muted mt-1">
+                  জামিনদার: <strong>{member.guarantor_name}</strong>
+                  {member.guarantor_relation ? ` (${member.guarantor_relation})` : ''}
+                  {member.guarantor_phone && (
+                    <> · মোবাইল: <span className="font-mono-num">{member.guarantor_phone}</span></>
+                  )}
+                  {member.guarantor_nid && (
+                    <> · NID: <span className="font-mono-num">{member.guarantor_nid}</span></>
+                  )}
+                  {member.guarantor_member_code && (
+                    <> · সদস্য অ্যাকাউন্ট: <span className="font-mono-num">{member.guarantor_member_code}</span></>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
@@ -447,7 +463,7 @@ export default function MemberDetailPage() {
                       সবুজ বাংলা সমবায় সমিতি লিঃ
                     </h2>
                     <p className="text-xs text-ink-light">
-                      ধামরাই, ঢাকা · রেজি: নং সকু-০০০০ · ০১৭১১-০০০০১১
+                      ধামরাই, ঢাকা · রেজি: নং সকু-0000 · 01711-000011
                     </p>
                   </div>
                 </div>

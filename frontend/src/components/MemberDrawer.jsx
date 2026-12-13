@@ -25,6 +25,12 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
   const [nomineeRelation, setNomineeRelation] = useState('ছেলে');
   const [nomineePhone, setNomineePhone] = useState('');
 
+  const [guarantorName, setGuarantorName] = useState('');
+  const [guarantorRelation, setGuarantorRelation] = useState('');
+  const [guarantorPhone, setGuarantorPhone] = useState('');
+  const [guarantorNid, setGuarantorNid] = useState('');
+  const [guarantorMemberCode, setGuarantorMemberCode] = useState('');
+
   const [area, setArea] = useState('');
   const [newAreaInput, setNewAreaInput] = useState('');
   const [isCustomArea, setIsCustomArea] = useState(false);
@@ -68,6 +74,11 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
       setJoinedAt(member.joined_at ? member.joined_at.split('T')[0] : '');
       setNomineeName(member.nominee_name || '');
       setNomineePhone(member.nominee_phone || '');
+      setGuarantorName(member.guarantor_name || '');
+      setGuarantorRelation(member.guarantor_relation || '');
+      setGuarantorPhone(member.guarantor_phone || '');
+      setGuarantorNid(member.guarantor_nid || '');
+      setGuarantorMemberCode(member.guarantor_member_code || '');
 
       // Parse address parts if stored as comma separated
       if (member.address) {
@@ -104,6 +115,11 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
     setNomineeName('');
     setNomineeRelation('ছেলে');
     setNomineePhone('');
+    setGuarantorName('');
+    setGuarantorRelation('');
+    setGuarantorPhone('');
+    setGuarantorNid('');
+    setGuarantorMemberCode('');
     setArea('');
     setIsCustomArea(false);
     setNewAreaInput('');
@@ -122,7 +138,7 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
     if (!file) return;
 
     if (file.size > 2 * 1024 * 1024) {
-      setError('ছবির আকার সর্বোচ্চ ২ মেগাবাইট (2MB) হতে পারবে।');
+      setError('ছবির আকার সর্বোচ্চ 2 মেগাবাইট (2MB) হতে পারবে।');
       return;
     }
 
@@ -145,7 +161,7 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
     if (cleanPhone.startsWith('88')) cleanPhone = cleanPhone.slice(2);
 
     if (!/^01[3-9]\d{8}$/.test(cleanPhone)) {
-      setError('মোবাইল নম্বরটি সঠিক ১১ ডিজিটের বাংলাদেশি নম্বর হতে হবে (যেমন: 017xxxxxxxx)');
+      setError('মোবাইল নম্বরটি সঠিক 11 ডিজিটের বাংলাদেশি নম্বর হতে হবে (যেমন: 017xxxxxxxx)');
       return;
     }
 
@@ -169,6 +185,11 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
     if (fullAddress) formData.append('address', fullAddress);
     if (nomineeName.trim()) formData.append('nominee_name', nomineeName.trim());
     if (nomineePhone.trim()) formData.append('nominee_phone', nomineePhone.trim());
+    if (guarantorName.trim()) formData.append('guarantor_name', guarantorName.trim());
+    if (guarantorRelation.trim()) formData.append('guarantor_relation', guarantorRelation.trim());
+    if (guarantorPhone.trim()) formData.append('guarantor_phone', guarantorPhone.trim());
+    if (guarantorNid.trim()) formData.append('guarantor_nid', guarantorNid.trim());
+    if (guarantorMemberCode.trim()) formData.append('guarantor_member_code', guarantorMemberCode.trim().toUpperCase());
     formData.append('daily_amount', dailyAmount || '0');
     if (!isEdit) formData.append('loan_amount', loanAmount || '0');
     if (joinedAt) formData.append('joined_at', joinedAt);
@@ -277,7 +298,7 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
               <div className="bg-white border border-line rounded-card p-5 space-y-4">
                 <div className="flex items-center gap-2 pb-2 border-b border-line text-forest font-bold text-sm">
                   <span className="w-5 h-5 rounded-full bg-forest text-white text-xs flex items-center justify-center font-mono-num">
-                    ১
+                    1
                   </span>
                   <span>ব্যক্তিগত তথ্য</span>
                 </div>
@@ -371,7 +392,7 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
               <div className="bg-white border border-line rounded-card p-5 space-y-4">
                 <div className="flex items-center gap-2 pb-2 border-b border-line text-forest font-bold text-sm">
                   <span className="w-5 h-5 rounded-full bg-forest text-white text-xs flex items-center justify-center font-mono-num">
-                    ২
+                    2
                   </span>
                   <span>ঠিকানা</span>
                 </div>
@@ -422,7 +443,7 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
               <div className="bg-white border border-line rounded-card p-5 space-y-4">
                 <div className="flex items-center gap-2 pb-2 border-b border-line text-forest font-bold text-sm">
                   <span className="w-5 h-5 rounded-full bg-forest text-white text-xs flex items-center justify-center font-mono-num">
-                    ৩
+                    3
                   </span>
                   <span>নমিনি (সদস্যের অবর্তমানে যিনি টাকা পাবেন)</span>
                 </div>
@@ -477,11 +498,99 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
                 </div>
               </div>
 
-              {/* Section 4: সমিতি ও সদস্যপদ */}
+              {/* Section 4: জামিনদার */}
               <div className="bg-white border border-line rounded-card p-5 space-y-4">
                 <div className="flex items-center gap-2 pb-2 border-b border-line text-forest font-bold text-sm">
                   <span className="w-5 h-5 rounded-full bg-forest text-white text-xs flex items-center justify-center font-mono-num">
-                    ৪
+                    4
+                  </span>
+                  <span>জামিনদার (ঋণের জন্য যিনি দায়িত্ব নেবেন)</span>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-ink-light mb-1">
+                      জামিনদারের নাম
+                    </label>
+                    <input
+                      type="text"
+                      value={guarantorName}
+                      onChange={(e) => setGuarantorName(e.target.value)}
+                      placeholder="যেমন: আব্দুল করিম"
+                      maxLength={100}
+                      className="w-full h-input px-3 bg-paper border border-line rounded-input text-sm text-ink focus:outline-none focus:border-forest"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-ink-light mb-1">
+                      সম্পর্ক
+                    </label>
+                    <input
+                      type="text"
+                      list="guarantor-relations"
+                      value={guarantorRelation}
+                      onChange={(e) => setGuarantorRelation(e.target.value)}
+                      placeholder="যেমন: ভাই / প্রতিবেশী"
+                      maxLength={50}
+                      className="w-full h-input px-3 bg-paper border border-line rounded-input text-sm text-ink focus:outline-none focus:border-forest"
+                    />
+                    <datalist id="guarantor-relations">
+                      {['বাবা', 'মা', 'স্বামী', 'স্ত্রী', 'ছেলে', 'মেয়ে', 'ভাই', 'বোন', 'আত্মীয়', 'প্রতিবেশী', 'বন্ধু'].map((r) => (
+                        <option key={r} value={r} />
+                      ))}
+                    </datalist>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-ink-light mb-1">
+                      জামিনদারের মোবাইল
+                    </label>
+                    <input
+                      type="tel"
+                      value={guarantorPhone}
+                      onChange={(e) => setGuarantorPhone(e.target.value)}
+                      placeholder="017xxxxxxxx"
+                      maxLength={11}
+                      className="w-full h-input px-3 bg-paper border border-line rounded-input text-sm font-mono-num text-ink focus:outline-none focus:border-forest"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-ink-light mb-1">
+                      জামিনদারের NID নম্বর
+                    </label>
+                    <input
+                      type="text"
+                      value={guarantorNid}
+                      onChange={(e) => setGuarantorNid(e.target.value)}
+                      placeholder="জাতীয় পরিচয়পত্র নম্বর"
+                      maxLength={20}
+                      className="w-full h-input px-3 bg-paper border border-line rounded-input text-sm font-mono-num text-ink focus:outline-none focus:border-forest"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-ink-light mb-1">
+                      সদস্য অ্যাকাউন্ট নম্বর (সদস্য হলে)
+                    </label>
+                    <input
+                      type="text"
+                      value={guarantorMemberCode}
+                      onChange={(e) => setGuarantorMemberCode(e.target.value)}
+                      placeholder="যেমন: M00002"
+                      maxLength={20}
+                      className="w-full h-input px-3 bg-paper border border-line rounded-input text-sm font-mono-num text-ink focus:outline-none focus:border-forest"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Section 5: সমিতি ও সদস্যপদ */}
+              <div className="bg-white border border-line rounded-card p-5 space-y-4">
+                <div className="flex items-center gap-2 pb-2 border-b border-line text-forest font-bold text-sm">
+                  <span className="w-5 h-5 rounded-full bg-forest text-white text-xs flex items-center justify-center font-mono-num">
+                    5
                   </span>
                   <span>সমিতি ও সদস্যপদ</span>
                 </div>
@@ -566,7 +675,7 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
 
                   <div>
                     <label className="block text-xs font-semibold text-ink-light mb-1">
-                      {isEdit ? 'মোট ঋণ' : 'ভর্তির সময় ঋণ (না থাকলে ০)'}
+                      {isEdit ? 'মোট ঋণ' : 'ভর্তির সময় ঋণ (না থাকলে 0)'}
                     </label>
                     <div className="relative">
                       <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-ink-muted">
@@ -644,7 +753,7 @@ export default function MemberDrawer({ isOpen, onClose, member = null, onSaved, 
                       </div>
                       <span className="text-xs font-bold text-ink">ছবি আপলোড</span>
                       <span className="text-[11px] text-ink-muted mt-1 font-mono-num">
-                        JPG / PNG, ২ MB পর্যন্ত
+                        JPG / PNG, 2 MB পর্যন্ত
                       </span>
                     </div>
                   )}

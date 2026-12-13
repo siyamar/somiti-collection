@@ -248,7 +248,7 @@ export default function SmsPage({ mode = 'pending' }) {
                       </td>
                     )}
                     <td className="py-3 px-4 text-ink-light whitespace-nowrap">
-                      {new Date(log.created_at).toLocaleString('bn-BD', {
+                      {new Date(log.created_at).toLocaleString('bn-BD-u-nu-latn', {
                         dateStyle: 'short',
                         timeStyle: 'short',
                       })}

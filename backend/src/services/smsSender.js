@@ -36,7 +36,7 @@ async function loadGatewaySettings() {
  *
  * @param {Object} opts
  * @param {'pending'|'failed'} opts.status - কোন তালিকা থেকে পাঠাবে
- * @param {number} [opts.limit] - কয়টা পাঠাবে (১-৫০)
+ * @param {number} [opts.limit] - কয়টা পাঠাবে (1-50)
  * @param {number[]} [opts.ids] - নির্দিষ্ট SMS আইডি (দিলে limit উপেক্ষা হবে)
  * @returns {Promise<{picked:number, sent:number, failed:number, remaining:number}>}
  */

@@ -205,10 +205,10 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {/* Card 3: বকেয়া সদস্য (৩+ দিন) */}
+        {/* Card 3: বকেয়া সদস্য (3+ দিন) */}
         <div className="p-5 bg-white border border-line rounded-card shadow-sm flex flex-col justify-between">
           <div className="text-xs text-ink-muted font-medium flex items-center justify-between">
-            <span>বকেয়া সদস্য (৩+ দিন)</span>
+            <span>বকেয়া সদস্য (3+ দিন)</span>
             <AlertTriangle className="w-4 h-4 text-wine" />
           </div>
           <div className="my-2">
@@ -218,7 +218,7 @@ export default function DashboardPage() {
             <span className="text-xs text-wine ml-1 font-medium">জন</span>
           </div>
           <div className="text-[11px] text-ink-light flex items-center justify-between">
-            <span>পরপর ৩ বা তার বেশি দিন অনাদায়ী</span>
+            <span>পরপর 3 বা তার বেশি দিন অনাদায়ী</span>
           </div>
         </div>
 
@@ -248,7 +248,7 @@ export default function DashboardPage() {
               <h3 className="font-serif-bn font-bold text-base text-ink">
                 দৈনিক কালেকশন
               </h3>
-              <p className="text-xs text-ink-light">গত ১৪ দিনের আদায় চিত্র (টাকা)</p>
+              <p className="text-xs text-ink-light">গত 14 দিনের আদায় চিত্র (টাকা)</p>
             </div>
             <div className="flex items-center gap-3 text-[11px] text-ink-muted">
               <span className="flex items-center gap-1">
@@ -258,7 +258,7 @@ export default function DashboardPage() {
                 <span className="w-2.5 h-2.5 rounded-xs bg-ochre inline-block" /> আজ
               </span>
               <span className="flex items-center gap-1">
-                <span className="w-2.5 h-2.5 rounded-xs bg-line inline-block" /> বন্ধ / ০
+                <span className="w-2.5 h-2.5 rounded-xs bg-line inline-block" /> বন্ধ / 0
               </span>
             </div>
           </div>

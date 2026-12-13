@@ -2,37 +2,25 @@
  * Formatting utilities for Bengali digits, currency, and dates
  */
 
-const banglaDigitsMap = {
-  '0': '০',
-  '1': '১',
-  '2': '২',
-  '3': '৩',
-  '4': '৪',
-  '5': '৫',
-  '6': '৬',
-  '7': '৭',
-  '8': '৮',
-  '9': '৯',
-};
-
 /**
- * Converts English digits to Bengali digits
+ * সব সংখ্যা ইংরেজিতে দেখানো হয়: বাংলা সংখ্যা থাকলে সেটাকেও ইংরেজি করে দেয়।
+ * (নামটা পুরোনো কোডের সাথে মিল রাখতে রাখা হয়েছে)
  * @param {string | number} input
  * @returns {string}
  */
 export function toBanglaDigits(input) {
   if (input === null || input === undefined) return '';
-  return String(input).replace(/[0-9]/g, (match) => banglaDigitsMap[match] || match);
+  return String(input).replace(/[০-৯]/g, (d) => '০১২৩৪৫৬৭৮৯'.indexOf(d));
 }
 
 /**
- * Formats a number as Bengali currency: ৳ ১২,৪০০
+ * Formats a number as Bengali currency: ৳ 12,400
  * @param {number | string} amount
  * @returns {string}
  */
 export function formatCurrency(amount) {
   const num = Number(amount) || 0;
-  const formatted = new Intl.NumberFormat('bn-BD', {
+  const formatted = new Intl.NumberFormat('bn-BD-u-nu-latn', {
     maximumFractionDigits: 0,
   }).format(num);
   return `৳ ${formatted}`;
@@ -45,11 +33,11 @@ export function formatCurrency(amount) {
  */
 export function formatNumber(num) {
   const val = Number(num) || 0;
-  return new Intl.NumberFormat('bn-BD').format(val);
+  return new Intl.NumberFormat('bn-BD-u-nu-latn').format(val);
 }
 
 /**
- * Formats a plain number for currency display without the taka symbol (e.g. ১২,৪০০)
+ * Formats a plain number for currency display without the taka symbol (e.g. 12,400)
  * @param {number | string} num
  * @returns {string}
  */
@@ -67,7 +55,7 @@ const bnDays = [
 ];
 
 /**
- * Formats date into standard Bengali style: "১৪ অক্টোবর ২০২৬, বুধবার"
+ * Formats date into standard Bengali style: "14 অক্টোবর 2026, বুধবার"
  * @param {string | Date} dateInput
  * @returns {string}
  */
@@ -85,7 +73,7 @@ export function formatDate(dateInput) {
 }
 
 /**
- * Formats date into short format: "১৪/১০/২০২৬"
+ * Formats date into short format: "14/10/2026"
  * @param {string | Date} dateInput
  * @returns {string}
  */
@@ -102,7 +90,7 @@ export function formatShortDate(dateInput) {
 }
 
 /**
- * Formats time into Bengali: "দুপুর ১২:৪০" বা "বিকাল ৪:০৫"
+ * Formats time into Bengali: "দুপুর 12:40" বা "বিকাল 4:05"
  * @param {string | Date} dateInput
  * @returns {string}
  */
@@ -133,7 +121,7 @@ export function formatTime(dateInput) {
 }
 
 /**
- * Formats relative date: "আজ", "গতকাল", "২ দিন আগে"
+ * Formats relative date: "আজ", "গতকাল", "2 দিন আগে"
  * @param {string | Date} targetDate
  * @param {string | Date} baseDate
  * @returns {string}

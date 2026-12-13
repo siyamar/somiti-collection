@@ -7,13 +7,13 @@ import { env } from '../config/env.js';
 
 // Zod schemas for Auth
 export const loginSchema = z.object({
-  phone: z.string().regex(/^01[3-9]\d{8}$/, { message: '১১ ডিজিটের সঠিক মোবাইল নম্বর দিন' }),
+  phone: z.string().regex(/^01[3-9]\d{8}$/, { message: '11 ডিজিটের সঠিক মোবাইল নম্বর দিন' }),
   password: z.string().min(1, { message: 'পাসওয়ার্ড প্রদান করুন' }),
 });
 
 export const changePasswordSchema = z.object({
   current_password: z.string().min(1, { message: 'বর্তমান পাসওয়ার্ড দিন' }),
-  new_password: z.string().min(6, { message: 'নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে' }),
+  new_password: z.string().min(6, { message: 'নতুন পাসওয়ার্ড কমপক্ষে 6 অক্ষরের হতে হবে' }),
 });
 
 /**
@@ -30,7 +30,7 @@ export const loginLimiter = rateLimit({
   handler: (req, res) => {
     res.status(429).json({
       error: {
-        message: 'অতিরিক্ত চেষ্টার কারণে লগইন সাময়িকভাবে স্থগিত করা হয়েছে। ১৫ মিনিট পর আবার চেষ্টা করুন।',
+        message: 'অতিরিক্ত চেষ্টার কারণে লগইন সাময়িকভাবে স্থগিত করা হয়েছে। 15 মিনিট পর আবার চেষ্টা করুন।',
       },
     });
   },

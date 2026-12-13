@@ -25,9 +25,26 @@ function today() {
 /**
  * Creates a new member. Member code (ID) is entered by hand and must be unique.
  */
+// জামিনদারের সদস্য কোড দিলে সেই সদস্য থাকতে হবে, আর নিজে নিজের জামিনদার হতে পারবে না
+async function assertGuarantorMember(db, guarantorCode, ownCode) {
+  if (!guarantorCode) return;
+  if (ownCode && guarantorCode === ownCode) {
+    const err = new Error('সদস্য নিজে নিজের জামিনদার হতে পারবেন না।');
+    err.status = 400;
+    throw err;
+  }
+  const [rows] = await db.query('SELECT id FROM members WHERE member_code = ?', [guarantorCode]);
+  if (rows.length === 0) {
+    const err = new Error(`জামিনদারের সদস্য কোড (${guarantorCode}) দিয়ে কোনো সদস্য পাওয়া যায়নি।`);
+    err.status = 400;
+    throw err;
+  }
+}
+
 export async function createMember(memberData, createdBy) {
   return await withTransaction(async (conn) => {
     await assertMemberCodeFree(conn, memberData.member_code);
+    await assertGuarantorMember(conn, memberData.guarantor_member_code, memberData.member_code);
 
     // Check if phone already registered
     const [existing] = await conn.query(
@@ -61,9 +78,11 @@ export async function createMember(memberData, createdBy) {
     const [result] = await conn.query(
       `INSERT INTO members (
         member_code, name, phone, nid, area, address,
-        nominee_name, nominee_phone, daily_amount, loan_amount, photo_path,
+        nominee_name, nominee_phone,
+        guarantor_name, guarantor_relation, guarantor_phone, guarantor_nid, guarantor_member_code,
+        daily_amount, loan_amount, photo_path,
         status, joined_at, collector_id, created_by
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)`,
       [
         memberCode,
         memberData.name,
@@ -73,6 +92,11 @@ export async function createMember(memberData, createdBy) {
         memberData.address || null,
         memberData.nominee_name || null,
         memberData.nominee_phone || null,
+        memberData.guarantor_name || null,
+        memberData.guarantor_relation || null,
+        memberData.guarantor_phone || null,
+        memberData.guarantor_nid || null,
+        memberData.guarantor_member_code || null,
         memberData.daily_amount || 0,
         0,
         memberData.photo_path || null,
@@ -154,6 +178,11 @@ export async function getMembers({ q, area, status, collector_id, page = 1, limi
       m.address,
       m.nominee_name,
       m.nominee_phone,
+      m.guarantor_name,
+      m.guarantor_relation,
+      m.guarantor_phone,
+      m.guarantor_nid,
+      m.guarantor_member_code,
       m.daily_amount,
       m.daily_kisti,
       m.daily_savings,
@@ -269,6 +298,8 @@ export async function updateMember(id, data) {
     await assertMemberCodeFree(pool, data.member_code, id);
   }
 
+  await assertGuarantorMember(pool, data.guarantor_member_code, data.member_code || member.member_code);
+
   // Check unique phone for other members
   if (data.phone && data.phone !== member.phone) {
     const [existing] = await pool.query(
@@ -307,6 +338,11 @@ export async function updateMember(id, data) {
       address = ?,
       nominee_name = ?,
       nominee_phone = ?,
+      guarantor_name = ?,
+      guarantor_relation = ?,
+      guarantor_phone = ?,
+      guarantor_nid = ?,
+      guarantor_member_code = ?,
       daily_amount = ?,
       loan_amount = ?,
       photo_path = COALESCE(?, photo_path),
@@ -322,6 +358,11 @@ export async function updateMember(id, data) {
       data.address || null,
       data.nominee_name || null,
       data.nominee_phone || null,
+      data.guarantor_name || null,
+      data.guarantor_relation || null,
+      data.guarantor_phone || null,
+      data.guarantor_nid || null,
+      data.guarantor_member_code || null,
       data.daily_amount ?? member.daily_amount,
       member.loan_amount, // ঋণ শুধু ঋণ প্রদান/মোছার মাধ্যমে বদলায়
       data.photo_path || null,

@@ -920,7 +920,7 @@ export async function correctCollection(collectionId, { kisti_amount, savings_am
     const newSav = Number(savings_amount);
 
     if (isNaN(newKisti) || newKisti < 0 || isNaN(newSav) || newSav < 0) {
-      const err = new Error('কিস্তি ও সঞ্চয় অবশ্যই ০ বা তার বেশি বৈধ সংখ্যা হতে হবে।');
+      const err = new Error('কিস্তি ও সঞ্চয় অবশ্যই 0 বা তার বেশি বৈধ সংখ্যা হতে হবে।');
       err.status = 400;
       throw err;
     }

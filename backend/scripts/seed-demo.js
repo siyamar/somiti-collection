@@ -40,7 +40,7 @@ async function seedDemoData() {
     if (existingMembers[0].count > 0) {
       console.log(`ℹ️ ইতিমধ্যে ${existingMembers[0].count} জন সদস্য ডাটাবেসে বিদ্যমান রয়েছে।`);
     } else {
-      console.log('👤 ১০ জন বাস্তবসম্মত সদস্য যুক্ত করা হচ্ছে...');
+      console.log('👤 10 জন বাস্তবসম্মত সদস্য যুক্ত করা হচ্ছে...');
 
       const demoMembers = [
         {
@@ -204,7 +204,7 @@ async function seedDemoData() {
         "UPDATE settings SET `value` = '11' WHERE `key` = 'member_code_next'"
       );
 
-      console.log('✅ ১০ জন সদস্য সফলভাবে তৈরি হয়েছে!');
+      console.log('✅ 10 জন সদস্য সফলভাবে তৈরি হয়েছে!');
     }
 
     console.log('🎉 ডেমো সিডিং সম্পন্ন হয়েছে!\n');

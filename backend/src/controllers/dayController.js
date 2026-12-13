@@ -24,8 +24,8 @@ export const updateCollectionsSchema = z.object({
 });
 
 export const correctCollectionSchema = z.object({
-  kisti_amount: z.coerce.number().min(0, { message: 'কিস্তি ০ বা তার বেশি হতে হবে' }),
-  savings_amount: z.coerce.number().min(0, { message: 'সঞ্চয় ০ বা তার বেশি হতে হবে' }),
+  kisti_amount: z.coerce.number().min(0, { message: 'কিস্তি 0 বা তার বেশি হতে হবে' }),
+  savings_amount: z.coerce.number().min(0, { message: 'সঞ্চয় 0 বা তার বেশি হতে হবে' }),
   reason: z.string().min(2, { message: 'সংশোধনের সঠিক কারণ উল্লেখ করা আবশ্যক' }).max(255),
 });
 
