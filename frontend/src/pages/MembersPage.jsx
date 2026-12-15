@@ -25,7 +25,7 @@ export default function MembersPage() {
   const [members, setMembers] = useState([]);
   const [areas, setAreas] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
+  const [pagination, setPagination] = useState({ page: 1, limit: 100, total: 0, totalPages: 1 });
   const [stats, setStats] = useState({ total: 0, active: 0, inactive: 0 });
 
   // Filters
@@ -52,14 +52,14 @@ export default function MembersPage() {
     try {
       const params = {
         page,
-        limit: 10,
+        limit: 100,
         q: searchQuery,
         area: selectedArea,
         status: selectedStatus,
       };
       const res = await api.get('/members', { params });
       setMembers(res.data.members || []);
-      setPagination(res.data.pagination || { page: 1, limit: 10, total: 0, totalPages: 1 });
+      setPagination(res.data.pagination || { page: 1, limit: 100, total: 0, totalPages: 1 });
       setStats(res.data.stats || { total: 0, active: 0, inactive: 0 });
     } catch (err) {
       console.error('Failed to fetch members:', err);
