@@ -4,7 +4,8 @@ import { formatCurrency, formatDate, toBanglaDigits } from '../lib/format';
 import { HandCoins, Plus, Trash2, X, RefreshCw } from 'lucide-react';
 
 const today = () => new Date().toISOString().split('T')[0];
-const DURATIONS = [1, 2, 3, 4, 5, 6, 9, 12];
+const DURATIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+const NOTE_OPTIONS = ['ব্যবসা', 'ব্যক্তিগত'];
 const DAYS_PER_MONTH = 30;
 const bnMonths = (m) => `${toBanglaDigits(m)} মাস`;
 
@@ -328,14 +329,16 @@ export default function MemberLoans({ memberId, isAdmin, onChanged }) {
 
             <div>
               <label className="block text-xs font-semibold text-ink-light mb-1">মন্তব্য</label>
-              <input
-                type="text"
-                maxLength={255}
+              <select
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                placeholder="যেমন: ব্যবসার জন্য"
                 className="w-full h-input px-3 bg-paper border border-line rounded-input text-sm text-ink focus:outline-none focus:border-forest"
-              />
+              >
+                <option value="">বাছাই করুন</option>
+                {NOTE_OPTIONS.map((n) => (
+                  <option key={n} value={n}>{n}</option>
+                ))}
+              </select>
             </div>
 
             <p className="text-[11px] text-ink-muted">
