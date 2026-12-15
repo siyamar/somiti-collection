@@ -133,11 +133,13 @@ export default function CollectionSheet() {
   }, [toast]);
 
   const readonly = day?.status === "confirmed";
-  const visible = useMemo(() => {
-    const s = toEn(q.trim()).toLowerCase();
-    if (!s) return rows;
-    return rows.filter((r) => r.name.toLowerCase().includes(s) || r.member_code.toLowerCase().includes(s));
-  }, [rows, q]);
+  // সার্চ ফিল্টার — তালিকা, গণনা, প্রিন্ট আর PDF সবখানে একই নিয়ম
+  const search = toEn(q.trim()).toLowerCase();
+  const matches = (r) =>
+    !search ||
+    String(r.name || "").toLowerCase().includes(search) ||
+    String(r.member_code || "").toLowerCase().includes(search);
+  const visible = useMemo(() => rows.filter(matches), [rows, search]);
 
   const setVal = (id, field, v) => {
     setValues((p) => ({ ...p, [id]: { ...p[id], [field]: clean(v) } }));
@@ -193,7 +195,9 @@ export default function CollectionSheet() {
     if (printing) return;
     setPrinting(kind);
     try {
-      const data = await api.getPrintSheet(date);
+      const sheet = await api.getPrintSheet(date);
+      const data = search ? { ...sheet, rows: sheet.rows.filter(matches) } : sheet;
+      if (!data.rows.length) throw new Error("ফিল্টারে কোনো সদস্য নেই");
       const opts = { printedBy: user?.name || "" };
       if (kind === "pdf") await downloadSheetPdf(data, opts);
       else await printSheet(data, opts);
@@ -307,7 +311,11 @@ export default function CollectionSheet() {
               className="h-10 w-full rounded-lg border border-[#DCD5C6] bg-white pl-9 pr-3 outline-none focus:border-[#2C6E55] focus:ring-[3px] focus:ring-[#2C6E55]/15 md:h-9" />
           </div>
           <span className="text-[13.5px] text-[#4E5A54]">
-            বাকি আছেন <b className="text-[#1B2420]">{bn(rows.length)} জন</b>
+            {search ? (
+              <>খুঁজে পাওয়া গেছে <b className="text-[#1B2420]">{bn(visible.length)} জন</b> (বাকি মোট {bn(rows.length)} জন)</>
+            ) : (
+              <>বাকি আছেন <b className="text-[#1B2420]">{bn(rows.length)} জন</b></>
+            )}
           </span>
           <a href={DRAFT_MENU_PATH} className="ml-auto text-[13px] font-semibold text-[#2C6E55] md:hidden">
             খসড়া রেকর্ড ({bn(submitted.count)}) →
