@@ -188,5 +188,5 @@ INSERT INTO settings (`key`,`value`) VALUES
  ('sms_api_url',''),
  ('sms_api_key',''),
  ('sms_sender_id',''),
- ('sms_template','{name}, আজ {date} ৳{amount} জমা হয়েছে। আপনার মোট জমা ৳{total}। -{org}')
+ ('sms_template','সবুজ বাংলা সমিতি\n{date}\nকিস্তি {kisti} বাকি {loan_due}\nসঞ্চয় {savings} মোট {total_savings}')
 ON DUPLICATE KEY UPDATE `key`=`key`;

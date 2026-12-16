@@ -1,6 +1,7 @@
 import pool from '../db/pool.js';
 import { withTransaction } from '../db/tx.js';
 import dayjs from 'dayjs';
+import { DEFAULT_SMS_TEMPLATE, renderDailySms } from './sms/template.js';
 
 /**
  * Validates date rules according to user role:
@@ -184,6 +185,7 @@ export async function getDayByDate(dateStr, user, filterCollectorId = null) {
         m.member_code,
         m.name AS member_name,
         m.phone AS member_phone,
+        m.loan_amount,
         m.area,
         m.photo_path,
         m.daily_amount AS expected_amount,
@@ -323,6 +325,7 @@ export async function getDayByDate(dateStr, user, filterCollectorId = null) {
         assigned_collector_name: r.assigned_collector_name || null,
         total_savings: Number(r.total_savings) || 0,
         total_kisti_paid: Number(r.total_kisti_paid) || 0,
+        loan_amount: Number(r.loan_amount) || 0,
         total_savings_paid: Number(r.total_savings_paid) || 0,
         last_paid_date: r.last_paid_date || null,
         sms_status: r.sms_status || null,
@@ -783,14 +786,13 @@ export async function confirmDay(dayId, user) {
 
     // Read settings for SMS template
     const settings = await getSettingsMap(conn);
-    const template =
-      settings.sms_template ||
-      '{name}, আজ {date} ৳{amount} জমা হয়েছে। আপনার মোট জমা ৳{total}। -{org}';
+    const template = settings.sms_template || DEFAULT_SMS_TEMPLATE;
     const orgName = settings.org_short || settings.org_name || 'সবুজ বাংলা';
 
     // Get collection rows with amount > 0
     const [paidRows] = await conn.query(
-      `SELECT c.member_id, c.amount, m.name, m.phone
+      `SELECT c.member_id, c.amount, c.kisti_amount, c.savings_amount,
+              m.name, m.phone, m.member_code, m.loan_amount
        FROM collections c
        JOIN members m ON m.id = c.member_id
        WHERE c.day_id = ? AND c.amount > 0 AND c.is_latest = 1`,
@@ -798,24 +800,41 @@ export async function confirmDay(dayId, user) {
     );
 
     let smsQueued = 0;
+    let smsSkipped = 0;
 
     for (const row of paidRows) {
-      // Calculate member's new total
+      // সদস্যের এ পর্যন্ত নিশ্চিত মোট জমা, মোট কিস্তি ও মোট সঞ্চয় (আজকের দিনসহ)
       const [totRow] = await conn.query(
-        `SELECT COALESCE(SUM(c.amount), 0) as total
+        `SELECT COALESCE(SUM(c.amount), 0) AS total,
+                COALESCE(SUM(c.kisti_amount), 0) AS kisti,
+                COALESCE(SUM(c.savings_amount), 0) AS savings
          FROM collections c
          JOIN collection_days d ON d.id = c.day_id
          WHERE c.member_id = ? AND d.status = 'confirmed' AND c.is_latest = 1`,
         [row.member_id]
       );
       const memberTotal = Number(totRow[0].total);
+      const loanDue = Math.max(Number(row.loan_amount) - Number(totRow[0].kisti), 0);
 
-      const message = template
-        .replace('{name}', row.name)
-        .replace('{date}', dayjs(day.collect_date).format('DD/MM/YYYY'))
-        .replace('{amount}', Math.round(row.amount))
-        .replace('{total}', Math.round(memberTotal))
-        .replace('{org}', orgName);
+      // ভুল নম্বরে SMS পাঠালে টাকা খরচ হয় কিন্তু কেউ পায় না — তাই queue-তেই ঢোকাই না
+      const phone = String(row.phone || '').replace(/\D/g, '');
+      if (!/^01[3-9]\d{8}$/.test(phone)) {
+        smsSkipped++;
+        continue;
+      }
+
+      const message = renderDailySms(template, {
+        collectDate: dayjs(day.collect_date),
+        name: row.name,
+        member_code: row.member_code,
+        kisti: Math.round(row.kisti_amount),
+        savings: Math.round(row.savings_amount),
+        loan_due: Math.round(loanDue),
+        total_savings: Math.round(totRow[0].savings),
+        amount: Math.round(row.amount),
+        total: Math.round(memberTotal),
+        org: orgName,
+      });
 
       const [existingSms] = await conn.query(
         'SELECT id FROM sms_logs WHERE day_id = ? AND member_id = ?',
@@ -826,7 +845,7 @@ export async function confirmDay(dayId, user) {
         await conn.query(
           `INSERT INTO sms_logs (member_id, phone, message, status, day_id)
            VALUES (?, ?, ?, 'pending', ?)`,
-          [row.member_id, row.phone, message, dayId]
+          [row.member_id, phone, message, dayId]
         );
         smsQueued++;
       }
@@ -835,7 +854,11 @@ export async function confirmDay(dayId, user) {
     return {
       total: totalAmount,
       smsQueued,
-      message: `কালেকশন শিট সফলভাবে নিশ্চিত করা হয়েছে। মোট কালেকশন: ৳${totalAmount}।`,
+      smsSkipped,
+      message:
+        `কালেকশন শিট সফলভাবে নিশ্চিত করা হয়েছে। মোট কালেকশন: ৳${totalAmount}। ` +
+        `${smsQueued}টি SMS অপেক্ষমাণ তালিকায় গেছে, SMS পাতা থেকে পাঠান।` +
+        (smsSkipped > 0 ? ` ${smsSkipped} জনের মোবাইল নম্বর সঠিক নয়, তাদের SMS যাবে না।` : ''),
     };
   });
 

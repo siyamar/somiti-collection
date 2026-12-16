@@ -139,8 +139,8 @@ export async function queueReminders({ memberIds }) {
 
   let queued = 0;
   for (const m of members) {
-    if (!m.phone) continue;
-    const cleanPhone = m.phone.replace(/\D/g, '');
+    const cleanPhone = String(m.phone || '').replace(/\D/g, '');
+    if (!/^01[3-9]\d{8}$/.test(cleanPhone)) continue;
     const message = `${m.name}, সবুজ বাংলা সমবায় সমিতিতে আপনার দৈনিক সঞ্চয় জমা বকেয়া রয়েছে। অনুগ্রহ করে আপনার কিস্তি পরিশোধ করুন। -${orgName}`;
 
     await pool.query(

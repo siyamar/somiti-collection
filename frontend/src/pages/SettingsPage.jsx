@@ -33,10 +33,9 @@ export default function SettingsPage() {
     org_phone: '',
     logo_path: '/logo.png',
     sms_enabled: '1',
-    sms_api_url: '',
     sms_api_key: '',
     sms_sender_id: '',
-    sms_template: '{name}, আজ {date} ৳{amount} জমা হয়েছে। আপনার মোট জমা ৳{total}। -{org}',
+    sms_template: '',
   });
 
   // Editing API key toggle
@@ -61,6 +60,18 @@ export default function SettingsPage() {
   const [smsPagination, setSmsPagination] = useState({ total: 0, totalPages: 1 });
   const [retryingId, setRetryingId] = useState(null);
   const [smsDriver, setSmsDriver] = useState(null); // 'real' | 'fake'
+  const [smsKeyConfigured, setSmsKeyConfigured] = useState(false);
+  const [balance, setBalance] = useState(null); // { loading, value, error }
+
+  const fetchBalance = async () => {
+    setBalance({ loading: true });
+    try {
+      const res = await api.get('/settings/sms-balance');
+      setBalance({ value: res.data.balance, driver: res.data.driver });
+    } catch (err) {
+      setBalance({ error: err.response?.data?.error?.message || 'ব্যালেন্স আনা যায়নি।' });
+    }
+  };
 
   // Fetch initial settings
   const fetchSettings = async () => {
@@ -68,6 +79,7 @@ export default function SettingsPage() {
       setLoading(true);
       const res = await api.get('/settings');
       if (res.data?.smsDriver) setSmsDriver(res.data.smsDriver);
+      setSmsKeyConfigured(Boolean(res.data?.smsKeyConfigured));
       if (res.data?.settings) {
         setFormData((prev) => ({
           ...prev,
@@ -242,22 +254,25 @@ export default function SettingsPage() {
   const sampleData = {
     name: 'রহিমা বেগম',
     member_code: 'M-0001',
-    date: '16/10/2026',
-    amount: '100',
-    total: '4,850',
+    date: '16-12-26',
+    kisti: '500',
+    savings: '100',
+    loan_due: '4500',
+    total_savings: '1200',
+    amount: '600',
+    total: '5700',
     org: formData.org_short || 'সবুজ বাংলা',
   };
 
-  const renderedTemplate = useMemo(() => {
-    let t = formData.sms_template || '';
-    t = t.replace(/{name}/g, sampleData.name);
-    t = t.replace(/{member_code}/g, sampleData.member_code);
-    t = t.replace(/{date}/g, sampleData.date);
-    t = t.replace(/{amount}/g, sampleData.amount);
-    t = t.replace(/{total}/g, sampleData.total);
-    t = t.replace(/{org}/g, sampleData.org);
-    return t;
-  }, [formData.sms_template, formData.org_short]);
+  // সার্ভারের renderSmsTemplate-এর মতো: অজানা ভেরিয়েবল যেমন আছে তেমন থাকে
+  const renderedTemplate = useMemo(
+    () =>
+      (formData.sms_template || '').replace(/\{(\w+)\}/g, (match, key) =>
+        sampleData[key] !== undefined ? sampleData[key] : match
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [formData.sms_template, formData.org_short]
+  );
 
   const charCount = renderedTemplate.length;
   // Unicode SMS calculation: 1 part <= 70 chars, multi-part 67 chars each
@@ -569,19 +584,19 @@ export default function SettingsPage() {
                       SMS গেটওয়ে সংযোগ
                     </h3>
                     <p className="text-xs text-ink-light">
-                      বাংলাদেশি যেকোনো HTTP API ভিত্তিক গেটওয়ে (BulkSMSBD, Greenweb, Alpha SMS ইত্যাদি)
+                      Alpha SMS (sms.net.bd) গেটওয়ে দিয়ে SMS যাবে
                     </p>
                   </div>
 
                   {smsDriver && (() => {
-                    const configured = Boolean(formData.sms_api_url && formData.sms_api_key);
+                    const configured = smsKeyConfigured;
                     const ok = smsDriver === 'real' && configured;
                     const text =
                       smsDriver === 'fake'
                         ? 'টেস্ট মোড · SMS আসলে যাবে না'
                         : configured
-                          ? 'আসল গেটওয়ে · API কনফিগার করা আছে'
-                          : 'আসল গেটওয়ে · API URL ও Key দিন';
+                          ? 'আসল গেটওয়ে · Alpha SMS চালু'
+                          : 'আসল গেটওয়ে · API Key দিন';
                     return (
                       <span
                         className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium self-start sm:self-auto border ${
@@ -606,7 +621,7 @@ export default function SettingsPage() {
                       disabled
                       className="w-full h-input px-3 bg-paper/60 border border-line rounded-btn text-sm text-ink cursor-not-allowed"
                     >
-                      <option>কাস্টম HTTP API</option>
+                      <option>Alpha SMS (sms.net.bd)</option>
                     </select>
                   </div>
 
@@ -629,16 +644,28 @@ export default function SettingsPage() {
 
                   <div className="md:col-span-2">
                     <label className="block text-xs font-medium text-ink-muted mb-1.5">
-                      API URL *
+                      SMS ব্যালেন্স
                     </label>
-                    <input
-                      type="text"
-                      name="sms_api_url"
-                      value={formData.sms_api_url}
-                      onChange={handleChange}
-                      placeholder="https://sms-provider.example/api/send"
-                      className="w-full h-input px-3 bg-paper border border-line rounded-btn text-sm text-ink focus:outline-none focus:border-forest font-mono text-xs"
-                    />
+                    <div className="flex items-center gap-3 px-3 py-2.5 bg-paper/60 border border-line rounded-btn text-sm text-ink">
+                      <span className="flex-1">
+                        {!balance && 'দেখতে বাটনে চাপুন'}
+                        {balance?.loading && 'আনা হচ্ছে…'}
+                        {balance?.error && <span className="text-wine text-xs">{balance.error}</span>}
+                        {balance && !balance.loading && !balance.error &&
+                          (balance.driver === 'fake'
+                            ? 'টেস্ট মোডে ব্যালেন্স দেখা যায় না'
+                            : <span className="font-semibold">৳{Number(balance.value).toFixed(2)}</span>)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={fetchBalance}
+                        disabled={balance?.loading}
+                        className="text-xs text-forest hover:underline flex items-center gap-1 disabled:opacity-50"
+                      >
+                        <RefreshCw className={`w-3 h-3 ${balance?.loading ? 'animate-spin' : ''}`} />
+                        ব্যালেন্স দেখুন
+                      </button>
+                    </div>
                   </div>
 
                   <div>
@@ -672,7 +699,7 @@ export default function SettingsPage() {
                       className="w-full h-input px-3 bg-paper border border-line rounded-btn text-sm text-ink focus:outline-none focus:border-forest font-mono text-xs"
                     />
                     <span className="text-[11px] text-ink-light mt-1 block">
-                      .env বা ডাটাবেসে নিরাপদে সংরক্ষিত থাকবে
+                      খালি রাখলে কোডে (config/sms.js) দেওয়া key ব্যবহার হবে
                     </span>
                   </div>
 
@@ -808,12 +835,12 @@ export default function SettingsPage() {
                       টেমপ্লেটের লেখা
                     </label>
                     <textarea
-                      rows={4}
+                      rows={8}
                       name="sms_template"
                       value={formData.sms_template}
                       onChange={handleChange}
                       className="w-full p-3 bg-paper border border-line rounded-btn text-sm text-ink focus:outline-none focus:border-forest font-serif-bn leading-relaxed resize-none"
-                      placeholder="{name}, আজ {date} ৳{amount} জমা হয়েছে..."
+                      placeholder={"সবুজ বাংলা সমিতি\n{date}\nকিস্তি {kisti} বাকি {loan_due}..."}
                     />
                   </div>
 
@@ -848,8 +875,12 @@ export default function SettingsPage() {
                         { label: '{name}', desc: 'সদস্যের নাম' },
                         { label: '{member_code}', desc: 'কোড' },
                         { label: '{date}', desc: 'তারিখ' },
-                        { label: '{amount}', desc: 'আজকের জমা' },
-                        { label: '{total}', desc: 'মোট সঞ্চয়' },
+                        { label: '{kisti}', desc: 'আজকের কিস্তি' },
+                        { label: '{savings}', desc: 'আজকের সঞ্চয়' },
+                        { label: '{loan_due}', desc: 'কিস্তি বাকি' },
+                        { label: '{total_savings}', desc: 'মোট সঞ্চয়' },
+                        { label: '{amount}', desc: 'আজকের মোট জমা' },
+                        { label: '{total}', desc: 'সব মিলিয়ে মোট জমা' },
                         { label: '{org}', desc: 'সংস্থার নাম' },
                       ].map((item) => (
                         <button

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import dayjs from 'dayjs';
 import { formatCurrency, formatDate, toBanglaDigits } from '../lib/format';
 import { CheckCircle2, AlertCircle, X, Send, ArrowRight } from 'lucide-react';
 
@@ -17,8 +18,19 @@ export default function ConfirmDayModal({
 
   // Find first paid member as sample for SMS preview
   const sampleMember = collections.find((c) => Number(c.amount) > 0) || collections[0];
-  const sampleAmount = sampleMember ? Number(sampleMember.amount) || 0 : 0;
-  const sampleTotal = sampleMember ? (Number(sampleMember.total_savings) || 0) + sampleAmount : 0;
+  // নিশ্চিত করার পর সার্ভার যা পাঠাবে: আগের নিশ্চিত হিসাব + আজকের জমা
+  const sample = sampleMember && {
+    kisti: Number(sampleMember.kisti_amount) || 0,
+    savings: Number(sampleMember.savings_amount) || 0,
+    loanDue: Math.max(
+      (Number(sampleMember.loan_amount) || 0) -
+        (Number(sampleMember.total_kisti_paid) || 0) -
+        (Number(sampleMember.kisti_amount) || 0),
+      0
+    ),
+    totalSavings:
+      (Number(sampleMember.total_savings_paid) || 0) + (Number(sampleMember.savings_amount) || 0),
+  };
 
   const handleConfirmSubmit = async () => {
     setLoading(true);
@@ -107,17 +119,17 @@ export default function ConfirmDayModal({
             <span>SMS-এর নমুনা ({toBanglaDigits(totals?.paid_count || 0)} জনের জন্য জমা হবে, SMS পাতা থেকে পাঠাতে হবে):</span>
           </span>
 
-          <div className="p-3 bg-white border border-line rounded-lg text-xs font-sans text-ink leading-relaxed">
-            {sampleMember ? (
+          <div className="p-3 bg-white border border-line rounded-lg text-xs font-sans text-ink leading-relaxed whitespace-pre-line">
+            {sample ? (
               <>
-                <strong>{sampleMember.member_name}</strong>, আজ {day?.collect_date} ৳{toBanglaDigits(sampleAmount)} জমা হয়েছে। আপনার মোট জমা ৳{toBanglaDigits(sampleTotal)}। -সবুজ বাংলা
+                {`সবুজ বাংলা সমিতি\n${dayjs(day?.collect_date).format('DD-MM-YY')}\nকিস্তি ${sample.kisti} বাকি ${sample.loanDue}\nসঞ্চয় ${sample.savings} মোট ${sample.totalSavings}`}
               </>
             ) : (
-              'সদস্যের নাম, আজ জমা ৳... হয়েছে। মোট জমা ৳...। -সবুজ বাংলা'
+              'কোনো জমা নেই'
             )}
           </div>
           <p className="text-[10px] text-ink-muted mt-2">
-            বাংলা SMS · 60-70 অক্ষর · 1টি SMS পার্ট প্রতি সদস্য
+            বাংলা SMS · প্রতি সদস্যে 1টি SMS (70 অক্ষরের মধ্যে) · লেখা সেটিংস → SMS টেমপ্লেট থেকে বদলানো যায়
           </p>
         </div>
 

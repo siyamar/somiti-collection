@@ -39,8 +39,8 @@ export const env = {
 
   UPLOADS_DIR: resolveUploadsDir(process.env.UPLOADS_DIR),
 
-  SMS_DRIVER: process.env.SMS_DRIVER || 'fake',
-  SMS_API_URL: process.env.SMS_API_URL || '',
+  // খালি থাকলে config/sms.js-এ API Key থাকলে 'real', না থাকলে 'fake'
+  SMS_DRIVER: process.env.SMS_DRIVER || '',
   SMS_API_KEY: process.env.SMS_API_KEY || '',
   SMS_SENDER_ID: process.env.SMS_SENDER_ID || '',
 };

@@ -1,5 +1,6 @@
 import pool from '../db/pool.js';
 import { sendSmsBatch } from './smsSender.js';
+import { DEFAULT_SMS_TEMPLATE } from './sms/template.js';
 
 /**
  * Mask API key for secure presentation
@@ -29,9 +30,7 @@ export async function getSettings(maskSecrets = true) {
   if (!settings.org_short) settings.org_short = 'সবুজ বাংলা';
   if (!settings.logo_path) settings.logo_path = '/logo.png';
   if (!settings.sms_enabled) settings.sms_enabled = '1';
-  if (!settings.sms_template) {
-    settings.sms_template = '{name}, আজ {date} ৳{amount} জমা হয়েছে। আপনার মোট জমা ৳{total}। -{org}';
-  }
+  if (!settings.sms_template) settings.sms_template = DEFAULT_SMS_TEMPLATE;
 
   if (maskSecrets && settings.sms_api_key) {
     settings.sms_api_key = maskApiKey(settings.sms_api_key);
@@ -51,7 +50,6 @@ export async function updateSettings(updates = {}) {
     'org_address',
     'org_phone',
     'sms_enabled',
-    'sms_api_url',
     'sms_api_key',
     'sms_sender_id',
     'sms_template',

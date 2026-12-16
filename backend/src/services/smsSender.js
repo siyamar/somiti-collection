@@ -5,6 +5,8 @@ import { sendSms } from './sms/gateway.js';
 // এক ক্লিকে সর্বোচ্চ কয়টা SMS যাবে
 export const MAX_BATCH_SIZE = 50;
 
+let skipLockedSupported = true;
+
 /**
  * সার্ভার চালুর সময় 'sending' অবস্থায় আটকে থাকা SMS আবার 'pending' করে দেয়।
  * পাঠানোর মাঝখানে সার্ভার বন্ধ হলে এগুলো না হলে চিরকাল আটকে থাকত।
@@ -24,7 +26,7 @@ export async function resetStaleSending() {
 
 async function loadGatewaySettings() {
   const [rows] = await pool.query(
-    "SELECT `key`, `value` FROM settings WHERE `key` IN ('sms_enabled', 'sms_api_url', 'sms_api_key', 'sms_sender_id')"
+    "SELECT `key`, `value` FROM settings WHERE `key` IN ('sms_enabled', 'sms_api_key', 'sms_sender_id')"
   );
   const settings = {};
   for (const r of rows) settings[r.key] = r.value;
@@ -59,15 +61,28 @@ export async function sendSmsBatch({ status = 'pending', limit = 10, ids = null 
 
   // একসাথে দুইজন ক্লিক করলেও একই SMS দুইবার যাবে না (SKIP LOCKED + 'sending')
   const batch = await withTransaction(async (conn) => {
-    const [rows] = await conn.query(
-      `SELECT id, phone, message, attempts
+    const sql = (lockClause) => `SELECT id, phone, message, attempts
        FROM sms_logs
        WHERE status = ? ${hasIds ? 'AND id IN (?)' : ''}
        ORDER BY id ASC
        LIMIT ?
-       FOR UPDATE SKIP LOCKED`,
-      hasIds ? [status, ids, ids.length] : [status, size]
-    );
+       ${lockClause}`;
+    const params = hasIds ? [status, ids, ids.length] : [status, size];
+
+    // পুরনো MariaDB (10.6-এর আগে, যেমন XAMPP) SKIP LOCKED চেনে না। তখন সাধারণ FOR UPDATE —
+    // দ্বিতীয় ক্লিক অপেক্ষা করবে, তারপর সারিগুলো 'sending' দেখে বাদ দেবে।
+    let rows;
+    if (skipLockedSupported) {
+      try {
+        [rows] = await conn.query(sql('FOR UPDATE SKIP LOCKED'), params);
+      } catch (err) {
+        if (err.code !== 'ER_PARSE_ERROR') throw err;
+        skipLockedSupported = false;
+      }
+    }
+    if (!skipLockedSupported) {
+      [rows] = await conn.query(sql('FOR UPDATE'), params);
+    }
     if (rows.length === 0) return [];
 
     await conn.query(`UPDATE sms_logs SET status = 'sending' WHERE id IN (?)`, [

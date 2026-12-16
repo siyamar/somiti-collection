@@ -1,11 +1,16 @@
-import { env } from '../config/env.js';
+import { getSmsDriver, resolveGatewayConfig, getBalance } from '../services/sms/gateway.js';
 import * as settingsService from '../services/settingsService.js';
 
 export async function getSettings(req, res, next) {
   try {
     const settings = await settingsService.getSettings(true);
-    // সেটিংস পাতায় দেখানোর জন্য: আসল গেটওয়ে নাকি টেস্ট (fake) মোড
-    res.json({ settings, smsDriver: env.SMS_DRIVER === 'real' ? 'real' : 'fake' });
+    const raw = await settingsService.getSettings(false);
+    // সেটিংস পাতায় দেখানোর জন্য: আসল গেটওয়ে নাকি টেস্ট (fake) মোড, আর কোথাও key আছে কিনা
+    res.json({
+      settings,
+      smsDriver: getSmsDriver(raw),
+      smsKeyConfigured: Boolean(resolveGatewayConfig(raw).apiKey),
+    });
   } catch (err) {
     next(err);
   }
@@ -52,6 +57,15 @@ export async function sendTestSms(req, res, next) {
 
     const result = await settingsService.queueTestSms({ phone, customMessage: message });
     res.json(result);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function getSmsBalance(req, res, next) {
+  try {
+    const raw = await settingsService.getSettings(false);
+    res.json(await getBalance(raw));
   } catch (err) {
     next(err);
   }

@@ -1,4 +1,5 @@
 import pool from './pool.js';
+import { DEFAULT_SMS_TEMPLATE, OLD_DEFAULT_SMS_TEMPLATES } from '../services/sms/template.js';
 
 // সার্ভার চালু হওয়ার সময় নতুন কলাম/টেবিল না থাকলে যোগ করে দেয়।
 // Hostinger shared hosting-এ টার্মিনাল নেই, তাই মাইগ্রেশন আলাদা করে চালানো যায় না।
@@ -43,6 +44,15 @@ export async function ensureSchema() {
       }
     }
     await pool.query(MEMBER_DOCUMENTS_TABLE);
+
+    const [tpl] = await pool.query(
+      `INSERT INTO settings (\`key\`, \`value\`) VALUES ('sms_template', ?)
+       ON DUPLICATE KEY UPDATE \`value\` = IF(\`value\` IS NULL OR \`value\` = '' OR \`value\` IN (?), VALUES(\`value\`), \`value\`)`,
+      [DEFAULT_SMS_TEMPLATE, OLD_DEFAULT_SMS_TEMPLATES]
+    );
+    if (tpl.affectedRows > 0 && tpl.changedRows !== 0) {
+      console.log('🛠️  SMS টেমপ্লেট নতুন ছোট (1 SMS) ফরম্যাটে বদলানো হয়েছে');
+    }
   } catch (err) {
     // ডাটাবেস সমস্যায় সার্ভার বন্ধ না করে শুধু লগ রাখা
     console.error('❌ ensureSchema failed:', err);
