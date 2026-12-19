@@ -10,6 +10,7 @@ import client from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import MemberLedgerModal from "../components/MemberLedgerModal";
 import { printSheet, downloadSheetPdf } from "../lib/printSheet";
+import { useBusinessDate, businessWindowLabel } from "../lib/businessDay";
 
 /* ------------------------------------------------------------------ *
  *  API ADAPTER — শুধু এই অংশটি প্রজেক্টের আসল API দিয়ে বদলাতে হবে      *
@@ -69,7 +70,6 @@ const taka = (n) => "৳ " + bnNum.format(Number(n) || 0);
 const bn = (n) => bnNum.format(Number(n) || 0);
 const toEn = (s) => String(s).replace(/[০-৯]/g, (d) => "০১২৩৪৫৬৭৮৯".indexOf(d));
 const clean = (s) => toEn(s).replace(/[^0-9]/g, "");
-const todayISO = () => new Date(Date.now() + 6 * 3600e3).toISOString().slice(0, 10); // Asia/Dhaka
 const bnDate = (iso) =>
   new Date(iso + "T00:00:00").toLocaleDateString("bn-BD-u-nu-latn", {
     weekday: "long", day: "numeric", month: "long", year: "numeric",
@@ -92,7 +92,7 @@ const S = {
 /* ============================ PAGE ================================ */
 export default function CollectionSheet() {
   const { isAdmin, user } = useAuth();                 // ফাইনাল সাবমিট শুধু অ্যাডমিন করবেন
-  const [date, setDate] = useState(todayISO());
+  const [date, setDate, today] = useBusinessDate();   // বিকাল ৩টায় দিন বদলায়
   const [day, setDay] = useState(null);
   const [rows, setRows] = useState([]);
   const [submitted, setSubmitted] = useState({ count: 0, installment: 0, savings: 0 });
@@ -275,12 +275,15 @@ export default function CollectionSheet() {
             <p className="mt-0.5 text-[13.5px] text-[#4E5A54]">
               {bnDate(date)} · প্রতিটি সদস্যের টাকা লিখে “সাবমিট” চাপুন, রেকর্ড খসড়া তালিকায় চলে যাবে
             </p>
+            <p className="mt-0.5 text-[12px] text-[#86918B]">
+              এই শিটের সময়: {businessWindowLabel(date, today.cutoff_hour)}
+            </p>
           </div>
           <div className="ml-auto flex shrink-0 items-center gap-2">
             {printBtns("h-[38px] px-3")}
             <label className={`${S.btnSecondary} h-[38px] px-3`}>
               <CalendarDays className="h-4 w-4" />
-              <input type="date" value={date} max={todayISO()} onChange={(e) => setDate(e.target.value)}
+              <input type="date" value={date} max={today.date} onChange={(e) => setDate(e.target.value)}
                 className="bg-transparent outline-none" />
             </label>
             <a href={DRAFT_MENU_PATH} className={`${S.btnSecondary} h-[38px] px-4`}>

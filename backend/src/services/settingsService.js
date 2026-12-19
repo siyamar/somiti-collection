@@ -1,6 +1,7 @@
 import pool from '../db/pool.js';
 import { sendSmsBatch } from './smsSender.js';
 import { DEFAULT_SMS_TEMPLATE } from './sms/template.js';
+import { DEFAULT_CUTOFF_HOUR, parseCutoffHour, setCutoffHour } from './businessDay.js';
 
 /**
  * Mask API key for secure presentation
@@ -31,6 +32,7 @@ export async function getSettings(maskSecrets = true) {
   if (!settings.logo_path) settings.logo_path = '/logo.png';
   if (!settings.sms_enabled) settings.sms_enabled = '1';
   if (!settings.sms_template) settings.sms_template = DEFAULT_SMS_TEMPLATE;
+  settings.day_cutoff_hour = String(parseCutoffHour(settings.day_cutoff_hour || DEFAULT_CUTOFF_HOUR));
 
   if (maskSecrets && settings.sms_api_key) {
     settings.sms_api_key = maskApiKey(settings.sms_api_key);
@@ -53,6 +55,7 @@ export async function updateSettings(updates = {}) {
     'sms_api_key',
     'sms_sender_id',
     'sms_template',
+    'day_cutoff_hour',
   ];
 
   for (const key of allowedKeys) {
@@ -60,6 +63,11 @@ export async function updateSettings(updates = {}) {
       let val = updates[key];
 
       // If the incoming API key is still the masked string (e.g. starts with •••), do not overwrite!
+      if (key === 'day_cutoff_hour') {
+        val = parseCutoffHour(val);
+        setCutoffHour(val);
+      }
+
       if (key === 'sms_api_key') {
         if (typeof val === 'string' && val.includes('•••')) {
           continue; // keep existing key

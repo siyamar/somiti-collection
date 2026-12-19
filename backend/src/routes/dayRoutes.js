@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import {
+  getBusinessToday,
   getDayByDate,
   getDayPendingSheet,
   getDayPrintSheet,
@@ -19,6 +20,7 @@ const router = Router();
 // All daily collection endpoints require authenticated user
 router.use(authMiddleware);
 
+router.get('/today', getBusinessToday);
 router.get('/:date/pending', getDayPendingSheet);
 router.get('/:date/print', getDayPrintSheet);
 router.get('/:date', getDayByDate);

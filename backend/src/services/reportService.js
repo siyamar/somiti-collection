@@ -1,5 +1,6 @@
 import pool from '../db/pool.js';
 import dayjs from 'dayjs';
+import { businessTodayStr } from './businessDay.js';
 import ExcelJS from 'exceljs';
 
 /**
@@ -21,7 +22,7 @@ function applyHeaderStyle(row) {
  * 1. Daily Collection Report
  */
 export async function getDailyReport({ date, format = 'json' }) {
-  const targetDate = date && dayjs(date).isValid() ? date : dayjs().format('YYYY-MM-DD');
+  const targetDate = date && dayjs(date).isValid() ? date : businessTodayStr();
 
   const [dayRows] = await pool.query(
     'SELECT * FROM collection_days WHERE collect_date = ?',
@@ -181,7 +182,7 @@ export async function getDailyReport({ date, format = 'json' }) {
  * 2. Monthly Collection Report
  */
 export async function getMonthlyReport({ month, format = 'json' }) {
-  const targetMonth = month && /^\d{4}-\d{2}$/.test(month) ? month : dayjs().format('YYYY-MM');
+  const targetMonth = month && /^\d{4}-\d{2}$/.test(month) ? month : businessTodayStr().slice(0, 7);
 
   const [days] = await pool.query(
     `SELECT

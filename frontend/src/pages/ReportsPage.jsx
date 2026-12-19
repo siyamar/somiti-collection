@@ -3,6 +3,7 @@ import { useSearchParams, Link } from 'react-router-dom';
 import api from '../api/client';
 import { formatDate, formatMoney } from '../lib/format';
 import dayjs from 'dayjs';
+import { useBusinessDate } from '../lib/businessDay';
 import {
   FileSpreadsheet,
   Calendar,
@@ -39,7 +40,7 @@ export default function ReportsPage() {
   // -------------------------------------------------------------
   // TAB 1: Daily Report State
   // -------------------------------------------------------------
-  const [dailyDate, setDailyDate] = useState(dayjs().format('YYYY-MM-DD'));
+  const [dailyDate, setDailyDate] = useBusinessDate(); // বিকাল ৩টায় দিন বদলায়
   const [dailyLoading, setDailyLoading] = useState(false);
   const [dailyData, setDailyData] = useState(null);
 

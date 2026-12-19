@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import * as dayService from '../services/dayService.js';
+import { businessTodayStr, businessWindow, getCutoffHour } from '../services/businessDay.js';
 
 export const collectSingleSchema = z.object({
   member_id: z.number({ required_error: 'সদস্য আইডি আবশ্যক' }),
@@ -28,6 +29,14 @@ export const correctCollectionSchema = z.object({
   savings_amount: z.coerce.number().min(0, { message: 'সঞ্চয় 0 বা তার বেশি হতে হবে' }),
   reason: z.string().min(2, { message: 'সংশোধনের সঠিক কারণ উল্লেখ করা আবশ্যক' }).max(255),
 });
+
+/**
+ * GET /api/days/today — এখন কোন তারিখের শিট চলছে (বিকাল ৩টায় দিন বদলায়)
+ */
+export function getBusinessToday(req, res) {
+  const date = businessTodayStr();
+  return res.json({ date, cutoff_hour: getCutoffHour(), window: businessWindow(date) });
+}
 
 /**
  * GET /api/days/:date

@@ -4,6 +4,7 @@ import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { formatDate, formatMoney } from '../lib/format';
 import dayjs from 'dayjs';
+import { useBusinessDate } from '../lib/businessDay';
 import {
   Calendar,
   Users,
@@ -20,7 +21,7 @@ import {
 
 export default function DashboardPage() {
   const { user } = useAuth();
-  const [selectedDate, setSelectedDate] = useState(dayjs().format('YYYY-MM-DD'));
+  const [selectedDate, setSelectedDate, businessToday] = useBusinessDate(); // বিকাল ৩টায় দিন বদলায়
   const [loading, setLoading] = useState(true);
   const [dashboardData, setDashboardData] = useState(null);
   const [reminderSendingId, setReminderSendingId] = useState(null);
@@ -121,9 +122,9 @@ export default function DashboardPage() {
               onChange={(e) => setSelectedDate(e.target.value)}
               className="text-xs text-ink bg-transparent focus:outline-none"
             />
-            {selectedDate !== dayjs().format('YYYY-MM-DD') && (
+            {selectedDate !== businessToday.date && (
               <button
-                onClick={() => setSelectedDate(dayjs().format('YYYY-MM-DD'))}
+                onClick={() => setSelectedDate(businessToday.date)}
                 className="text-[11px] px-2 py-0.5 bg-paper hover:bg-paper-dark text-forest font-medium rounded-btn ml-1"
               >
                 আজ

@@ -36,6 +36,7 @@ export default function SettingsPage() {
     sms_api_key: '',
     sms_sender_id: '',
     sms_template: '',
+    day_cutoff_hour: '15',
   });
 
   // Editing API key toggle
@@ -556,6 +557,27 @@ export default function SettingsPage() {
                       className="w-full h-input px-3 bg-paper border border-line rounded-btn text-sm text-ink focus:outline-none focus:border-forest"
                       placeholder="01711-223344"
                     />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-ink-muted mb-1.5">
+                      কালেকশন দিন কয়টায় বদলাবে
+                    </label>
+                    <select
+                      name="day_cutoff_hour"
+                      value={formData.day_cutoff_hour}
+                      onChange={handleChange}
+                      className="w-full h-input px-3 bg-paper border border-line rounded-btn text-sm text-ink focus:outline-none focus:border-forest"
+                    >
+                      {Array.from({ length: 24 }, (_, h) => (
+                        <option key={h} value={String(h)}>
+                          {h === 0 ? 'রাত ১২টা (সাধারণ নিয়ম)' : `${h % 12 === 0 ? 12 : h % 12}টা ${h < 12 ? 'AM' : 'PM'}`}
+                        </option>
+                      ))}
+                    </select>
+                    <p className="mt-1 text-[11px] text-ink-light">
+                      যেমন ৩টা PM হলে ১৯ তারিখ বিকাল ৩টা থেকে ২০ তারিখ দুপুর ২:৫৯ পর্যন্ত সব জমা ১৯ তারিখের শিটে যাবে।
+                    </p>
                   </div>
                 </div>
 

@@ -2,14 +2,16 @@ import pool from '../db/pool.js';
 import { withTransaction } from '../db/tx.js';
 import dayjs from 'dayjs';
 import { DEFAULT_SMS_TEMPLATE, renderDailySms } from './sms/template.js';
+import { businessToday } from './businessDay.js';
 
 /**
  * Validates date rules according to user role:
  * Rule 4: No future dates. Collector can open only today and yesterday. Admin can open any past date.
+ * "today" = চলতি কালেকশন দিন (বিকাল ৩টায় বদলায়, দেখুন businessDay.js)
  */
 export function validateDateAccess(dateStr, user) {
   const targetDate = dayjs(dateStr);
-  const today = dayjs().startOf('day');
+  const today = businessToday();
   const target = targetDate.startOf('day');
 
   if (target.isAfter(today)) {

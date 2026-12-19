@@ -4,6 +4,7 @@ import api from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import ConfirmDayModal from "../components/ConfirmDayModal";
 import CollectionHistoryModal from "../components/CollectionHistoryModal";
+import { useBusinessDate, businessWindowLabel, collectedAtLabel } from "../lib/businessDay";
 import {
   Check,
   CalendarDays,
@@ -25,7 +26,6 @@ const taka = (n) => "৳ " + bnNum.format(Number(n) || 0);
 const bn = (n) => bnNum.format(Number(n) || 0);
 const toEn = (s) => String(s).replace(/[০-৯]/g, (d) => "০১২৩৪৫৬৭৮৯".indexOf(d));
 const clean = (s) => toEn(s).replace(/[^0-9]/g, "");
-const todayISO = () => new Date(Date.now() + 6 * 3600e3).toISOString().slice(0, 10);
 const bnDate = (iso) =>
   new Date(iso + "T00:00:00").toLocaleDateString("bn-BD-u-nu-latn", {
     weekday: "long",
@@ -49,7 +49,7 @@ export default function DraftsPage() {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
 
-  const [date, setDate] = useState(todayISO());
+  const [date, setDate, today] = useBusinessDate(); // বিকাল ৩টায় দিন বদলায়
   const [dayData, setDayData] = useState(null);
   const [items, setItems] = useState([]);
   const [values, setValues] = useState({}); // { [member_id]: { inst, sav } }
@@ -315,6 +315,9 @@ export default function DraftsPage() {
             <p className="mt-0.5 text-[13.5px] text-[#4E5A54]">
               {bnDate(date)} · দিন শেষে ফাইনাল সাবমিটের আগে সংরক্ষিত খসড়া রেকর্ড পর্যালোচনা ও সংশোধন করুন
             </p>
+            <p className="mt-0.5 text-[12px] text-[#86918B]">
+              এই শিটের সময়: {businessWindowLabel(date, today.cutoff_hour)}
+            </p>
           </div>
 
           <div className="ml-auto flex shrink-0 items-center gap-2">
@@ -324,7 +327,7 @@ export default function DraftsPage() {
               <input
                 type="date"
                 value={date}
-                max={todayISO()}
+                max={today.date}
                 onChange={(e) => setDate(e.target.value)}
                 className="bg-transparent outline-none"
               />
@@ -532,6 +535,11 @@ export default function DraftsPage() {
                                   ID: #{r.collector_id}
                                 </span>
                               )}
+                              {r.collected_at && (
+                                <span className="text-[10.5px] text-[#86918B] block" title="জমা নেওয়ার আসল সময়">
+                                  জমা: {collectedAtLabel(r.collected_at)}
+                                </span>
+                              )}
                             </div>
                           ) : (
                             <span className="text-[11.5px] text-[#86918B] italic">
@@ -677,7 +685,10 @@ export default function DraftsPage() {
                     {r.collector_name && (
                       <div className="mt-2 text-[11.5px] text-[#4E5A54] flex items-center gap-1">
                         <User className="h-3 w-3 text-[#2C6E55]" />
-                        <span>সংগ্রাহক: {r.collector_name}</span>
+                        <span>
+                          সংগ্রাহক: {r.collector_name}
+                          {r.collected_at && ` · জমা: ${collectedAtLabel(r.collected_at)}`}
+                        </span>
                       </div>
                     )}
 

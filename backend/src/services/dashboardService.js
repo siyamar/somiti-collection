@@ -1,11 +1,12 @@
 import pool from '../db/pool.js';
 import dayjs from 'dayjs';
+import { businessTodayStr } from './businessDay.js';
 
 /**
  * Service to aggregate dashboard metrics, 14-day history, SMS stats, and unpaid list.
  */
 export async function getDashboardData(dateStr) {
-  const targetDate = dateStr && dayjs(dateStr).isValid() ? dateStr : dayjs().format('YYYY-MM-DD');
+  const targetDate = dateStr && dayjs(dateStr).isValid() ? dateStr : businessTodayStr();
 
   // 1. Fetch collection day for the selected date
   const [dayRows] = await pool.query(

@@ -2,6 +2,7 @@ import { app } from './app.js';
 import { env } from './config/env.js';
 import { resetStaleSending } from './services/smsSender.js';
 import { ensureSchema } from './db/ensureSchema.js';
+import { loadCutoffHour } from './services/businessDay.js';
 
 const PORT = env.PORT;
 
@@ -10,6 +11,7 @@ const server = app.listen(PORT, async () => {
   console.log(`📡 Health check available at: http://localhost:${PORT}/api/health`);
 
   await ensureSchema();
+  await loadCutoffHour();
 
   // SMS নিজে থেকে যায় না — SMS পাতা থেকে বাটন চেপে পাঠাতে হয়।
   await resetStaleSending();
