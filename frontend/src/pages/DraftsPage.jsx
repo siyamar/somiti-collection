@@ -83,7 +83,7 @@ export default function DraftsPage() {
     setLoadError("");
     try {
       const url = collectorId
-        ? `/days/${targetDate}?collector_id=${collectorId}`
+        ? `/days/${targetDate}?collector_id=${collectorId}&filter_by=collected`
         : `/days/${targetDate}`;
       const res = await api.get(url);
       setDayData(res.data);

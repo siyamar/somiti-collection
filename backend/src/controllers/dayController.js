@@ -44,14 +44,14 @@ export function getBusinessToday(req, res) {
 export async function getDayByDate(req, res, next) {
   try {
     const { date } = req.params;
-    const { collector_id } = req.query;
+    const { collector_id, filter_by } = req.query;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
       return res.status(400).json({
         error: { message: 'তারিখ অবশ্যই YYYY-MM-DD ফরম্যাটে হতে হবে।' },
       });
     }
 
-    const data = await dayService.getDayByDate(date, req.user, collector_id);
+    const data = await dayService.getDayByDate(date, req.user, collector_id, filter_by);
     return res.json(data);
   } catch (err) {
     next(err);

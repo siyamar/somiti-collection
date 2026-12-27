@@ -131,7 +131,7 @@ async function getSettingsMap(conn = pool) {
  * Returns day details, list of members (filtered by collector if collector role),
  * collection state (pending/draft/submitted), collector info and real-time total savings.
  */
-export async function getDayByDate(dateStr, user, filterCollectorId = null) {
+export async function getDayByDate(dateStr, user, filterCollectorId = null, filterBy = null) {
   validateDateAccess(dateStr, user);
 
   return await withTransaction(async (conn) => {
@@ -175,7 +175,9 @@ export async function getDayByDate(dateStr, user, filterCollectorId = null) {
       conditions.push('c.collected_by = ?');
       params.push(user.id);
     } else if (filterCollectorId) {
-      conditions.push('m.collector_id = ?');
+      // filter_by=collected: যে মাঠকর্মী কালেকশন করেছে তার হিসেবে (খসড়া পেজ);
+      // অন্যথায় সদস্যের নির্ধারিত মাঠকর্মী অনুযায়ী (কালেকশন শিট)
+      conditions.push(filterBy === 'collected' ? 'c.collected_by = ?' : 'm.collector_id = ?');
       params.push(parseInt(filterCollectorId, 10));
     }
 
