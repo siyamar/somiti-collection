@@ -171,7 +171,8 @@ export async function getDayByDate(dateStr, user, filterCollectorId = null) {
     const params = [day.id, day.id, 'active', dateStr];
 
     if (user.role === 'collector') {
-      conditions.push('(m.collector_id = ? OR m.collector_id IS NULL)');
+      // সংগ্রাহক শুধু নিজের করা কালেকশনের খসড়া দেখবে; অন্যের কালেকশন দেখবে না
+      conditions.push('c.collected_by = ?');
       params.push(user.id);
     } else if (filterCollectorId) {
       conditions.push('m.collector_id = ?');
@@ -341,9 +342,9 @@ export async function getDayByDate(dateStr, user, filterCollectorId = null) {
        JOIN collections c ON c.id = cc.collection_id
        JOIN members m ON m.id = c.member_id
        JOIN users u ON u.id = cc.corrected_by
-       WHERE c.day_id = ?
+       WHERE c.day_id = ?${user.role === 'collector' ? ' AND c.collected_by = ?' : ''}
        ORDER BY cc.id DESC`,
-      [day.id]
+      user.role === 'collector' ? [day.id, user.id] : [day.id]
     );
 
     // SMS summary
