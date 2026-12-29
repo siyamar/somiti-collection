@@ -9,3 +9,12 @@ export async function getDashboard(req, res, next) {
     next(err);
   }
 }
+
+export async function getFunds(req, res, next) {
+  try {
+    const { from, to } = req.query;
+    res.json(await dashboardService.getFundSummary(from, to));
+  } catch (err) {
+    next(err);
+  }
+}

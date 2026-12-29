@@ -5,11 +5,11 @@
 // লাগবে: react, lucide-react, Tailwind CSS (কোনো কাস্টম কনফিগ লাগবে না)।
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, CalendarDays, FileText, Search, Loader2, Menu, Printer, Download } from "lucide-react";
+import { Check, CalendarDays, FileText, Search, Loader2, Menu, Printer, ChevronDown } from "lucide-react";
 import client from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import MemberLedgerModal from "../components/MemberLedgerModal";
-import { printSheet, downloadSheetPdf } from "../lib/printSheet";
+import { printSheet, PRINT_FILTERS } from "../lib/printSheet";
 import { useBusinessDate, businessWindowLabel } from "../lib/businessDay";
 
 /* ------------------------------------------------------------------ *
@@ -105,7 +105,9 @@ export default function CollectionSheet() {
   const [loadError, setLoadError] = useState("");
   const [toast, setToast] = useState(null);
   const [ledgerOf, setLedgerOf] = useState(null);
-  const [printing, setPrinting] = useState(null);  // "print" | "pdf" | null   // কার্ডে ক্লিক করলে সদস্যের লেজার
+  const [printing, setPrinting] = useState(false);
+  const [printMenu, setPrintMenu] = useState(null);     // কোন লেআউটের মেনু খোলা: "d" | "m" | null
+  const [printFilter, setPrintFilter] = useState("paid"); // ডিফল্ট: যারা টাকা দিয়েছেন   // কার্ডে ক্লিক করলে সদস্যের লেজার
   const inputs = useRef({});                     // focus control: key `${layout}-${id}-inst|sav`
 
   // ---- load ----
@@ -191,31 +193,52 @@ export default function CollectionSheet() {
     }
   }
 
-  async function exportSheet(kind) {
+  async function doPrint() {
     if (printing) return;
-    setPrinting(kind);
+    setPrinting(true);
     try {
       const sheet = await api.getPrintSheet(date);
       const data = search ? { ...sheet, rows: sheet.rows.filter(matches) } : sheet;
       if (!data.rows.length) throw new Error("ফিল্টারে কোনো সদস্য নেই");
-      const opts = { printedBy: user?.name || "" };
-      if (kind === "pdf") await downloadSheetPdf(data, opts);
-      else await printSheet(data, opts);
+      setPrintMenu(null);
+      await printSheet(data, { filter: printFilter, printedBy: user?.name || "" });
     } catch (e) {
       setToast({ ok: false, text: e.message || "শিট তৈরি করা যায়নি" });
     } finally {
-      setPrinting(null);
+      setPrinting(false);
     }
   }
-  const printBtns = (cls) => (
-    <>
-      <button type="button" onClick={() => exportSheet("print")} disabled={!!printing} className={`${S.btnSecondary} ${cls}`}>
-        {printing === "print" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Printer className="h-4 w-4" />}প্রিন্ট
+  // প্রিন্ট বাটন → কোন তালিকা প্রিন্ট হবে বেছে নেওয়ার মেনু
+  const printBtn = (layout, cls, menuCls) => (
+    <div className="relative">
+      <button type="button" onClick={() => setPrintMenu((m) => (m === layout ? null : layout))}
+        aria-expanded={printMenu === layout} className={`${S.btnSecondary} ${cls}`}>
+        <Printer className="h-4 w-4" />প্রিন্ট<ChevronDown className="h-3.5 w-3.5" />
       </button>
-      <button type="button" onClick={() => exportSheet("pdf")} disabled={!!printing} className={`${S.btnSecondary} ${cls}`}>
-        {printing === "pdf" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}PDF
-      </button>
-    </>
+      {printMenu === layout && (
+        <>
+          <div className="fixed inset-0 z-30" onClick={() => setPrintMenu(null)} />
+          <div className={`absolute z-40 mt-2 w-[270px] rounded-xl border border-[#E5DFD2] bg-white p-2 shadow-[0_14px_36px_rgba(0,0,0,.14)] ${menuCls}`}>
+            <div className="px-2 pb-1.5 pt-1 text-[12px] font-semibold text-[#86918B]">কাদের তালিকা প্রিন্ট হবে?</div>
+            {PRINT_FILTERS.map((f) => (
+              <label key={f.key}
+                className={`flex cursor-pointer items-start gap-2.5 rounded-lg px-2 py-2 ${printFilter === f.key ? "bg-[#F1F6F3]" : "hover:bg-[#FBF9F4]"}`}>
+                <input type="radio" name={`print-filter-${layout}`} value={f.key} checked={printFilter === f.key}
+                  onChange={() => setPrintFilter(f.key)} className="mt-1 accent-[#173F31]" />
+                <span>
+                  <span className="block text-[13.5px] font-semibold text-[#1B2420]">{f.label}</span>
+                  <span className="block text-[11.5px] text-[#86918B]">{f.hint}</span>
+                </span>
+              </label>
+            ))}
+            <button type="button" onClick={doPrint} disabled={printing} className={`${S.btnPrimary} mt-1.5 h-10 w-full`}>
+              {printing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Printer className="h-4 w-4" />}প্রিন্ট করুন
+            </button>
+            <div className="px-1 pt-1.5 text-center text-[11px] text-[#86918B]">PDF চাইলে প্রিন্ট ডায়ালগে “Save as PDF” বেছে নিন</div>
+          </div>
+        </>
+      )}
+    </div>
   );
 
   const onKey = (e, row, field) => {
@@ -263,8 +286,8 @@ export default function CollectionSheet() {
       </div>
 
       <div className="px-4 pb-44 pt-3 md:px-7 md:pb-8 md:pt-6">
-        {/* ---------- print / pdf (mobile) ---------- */}
-        <div className="mb-3 grid grid-cols-2 gap-2 md:hidden">{printBtns("h-10")}</div>
+        {/* ---------- print (mobile) ---------- */}
+        <div className="mb-3 md:hidden">{printBtn("m", "h-10 w-full", "left-0 right-0 w-auto")}</div>
         {/* ---------- header (desktop) ---------- */}
         <div className="mb-5 hidden items-end gap-4 md:flex">
           <div className="min-w-0">
@@ -280,7 +303,7 @@ export default function CollectionSheet() {
             </p>
           </div>
           <div className="ml-auto flex shrink-0 items-center gap-2">
-            {printBtns("h-[38px] px-3")}
+            {printBtn("d", "h-[38px] px-3", "right-0")}
             <label className={`${S.btnSecondary} h-[38px] px-3`}>
               <CalendarDays className="h-4 w-4" />
               <input type="date" value={date} max={today.date} onChange={(e) => setDate(e.target.value)}

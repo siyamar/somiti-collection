@@ -11,6 +11,7 @@ const bnDay = (d) =>
 
 export default function MemberLedgerModal({ member, onClose }) {
   const [rows, setRows] = useState([]);
+  const [adjust, setAdjust] = useState({ withdrawn: 0, loan: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -19,7 +20,11 @@ export default function MemberLedgerModal({ member, onClose }) {
     let alive = true;
     setLoading(true); setError("");
     client.get(`/members/${member.member_id}/transactions`)
-      .then((res) => alive && setRows(res.data.transactions || []))
+      .then((res) => {
+        if (!alive) return;
+        setRows(res.data.transactions || []);
+        setAdjust({ withdrawn: Number(res.data.savings_withdrawn) || 0, loan: Number(res.data.loan_adjusted) || 0 });
+      })
       .catch((err) => alive && setError(err.response?.data?.error?.message || "লেজার আনা যায়নি"))
       .finally(() => alive && setLoading(false));
     return () => { alive = false; };
@@ -35,8 +40,9 @@ export default function MemberLedgerModal({ member, onClose }) {
 
   // সারিগুলো নতুন থেকে পুরোনো; প্রথম সারির running মান = এ পর্যন্ত মোট
   const latest = rows[0];
-  const totalKisti = Number(latest?.running_kisti ?? member.total_installment ?? 0);
-  const totalSavings = Number(latest?.running_savings ?? member.total_savings ?? 0);
+  // সঞ্চয় উত্তোলন বাদ, ঋণে সমন্বয় কিস্তিতে যোগ (সারির running মানে এগুলো নেই)
+  const totalKisti = latest ? Number(latest.running_kisti) + adjust.loan : Number(member.total_installment ?? 0);
+  const totalSavings = latest ? Number(latest.running_savings) - adjust.withdrawn : Number(member.total_savings ?? 0);
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 md:items-center md:p-4" onClick={onClose}>

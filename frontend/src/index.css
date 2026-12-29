@@ -63,3 +63,8 @@
   box-shadow: 0 2px 8px rgba(45, 122, 78, 0.15);
   user-select: none;
 }
+
+/* সব প্রিন্ট/PDF-এর ডিফল্ট পাতা: A4, চারদিকে 0.5 ইঞ্চি (lib/printDoc.js-এর PAGE_MARGIN-এর সাথে মিল রাখুন) */
+@media print {
+  @page { size: A4 portrait; margin: 0.5in; }
+}

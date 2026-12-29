@@ -172,7 +172,9 @@ export async function getMemberTransactions(req, res, next) {
       from,
       to
     );
-    return res.json({ transactions });
+    // সঞ্চয় উত্তোলন ও ঋণে সমন্বয় — লেজারের "মোট সঞ্চয়/মোট কিস্তি" ঠিক রাখতে
+    const adjust = await memberService.getMemberWithdrawalTotals(parseInt(req.params.id, 10));
+    return res.json({ transactions, savings_withdrawn: adjust.withdrawn, loan_adjusted: adjust.loanAdjust });
   } catch (err) {
     next(err);
   }

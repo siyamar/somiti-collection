@@ -145,3 +145,75 @@ export async function getDashboardData(dateStr) {
     unpaid_members: unpaidList,
   };
 }
+
+/**
+ * তহবিলের হিসাব (ঐচ্ছিক from–to তারিখ, দুই দিনসহ)।
+ * হাতে নগদ = শুরুর ক্যাশ + মোট আদায় (সঞ্চয় + কিস্তি) − সঞ্চয় উত্তোলন − সদস্যদের দেওয়া মোট ঋণ
+ * - শুরুর ক্যাশ (settings.opening_cash): শুধু তখনই যোগ হয় যখন "থেকে" তারিখ নেই (শুরু থেকে হিসাব)
+ * - আদায়: নিশ্চিত দিনের মোট আদায় (কিস্তি + সঞ্চয়)
+ * - কিস্তি: নিশ্চিত দিনের আদায়কৃত কিস্তি (শুধু দেখানোর জন্য, বিয়োগ হয় না)
+ * - উত্তোলন: active সঞ্চয় উত্তোলন (সব type)
+ * - ঋণ: loans.amount (যত টাকা হাতে দেওয়া হয়েছে), given_at অনুযায়ী
+ */
+export async function getFundSummary(from, to) {
+  const valid = (s) => s && /^\d{4}-\d{2}-\d{2}$/.test(s) && dayjs(s).isValid();
+  const f = valid(from) ? from : null;
+  const t = valid(to) ? to : null;
+
+  const range = (col) => {
+    const conds = [];
+    const params = [];
+    if (f) { conds.push(`${col} >= ?`); params.push(f); }
+    if (t) { conds.push(`${col} <= ?`); params.push(t); }
+    return { sql: conds.length ? ` AND ${conds.join(' AND ')}` : '', params };
+  };
+
+  const dr = range('d.collect_date');
+  const [[totals]] = await pool.query(
+    `SELECT COALESCE(SUM(d.total_amount), 0) AS total_fund
+     FROM collection_days d WHERE d.status = 'confirmed'${dr.sql}`,
+    dr.params
+  );
+  const [[kisti]] = await pool.query(
+    `SELECT COALESCE(SUM(c.kisti_amount), 0) AS total_kisti
+     FROM collections c JOIN collection_days d ON d.id = c.day_id
+     WHERE d.status = 'confirmed' AND c.is_latest = 1${dr.sql}`,
+    dr.params
+  );
+  const wr = range('sw.withdraw_date');
+  const [[wd]] = await pool.query(
+    `SELECT COALESCE(SUM(sw.amount), 0) AS total_withdrawn
+     FROM savings_withdrawals sw WHERE sw.status = 'active'${wr.sql}`,
+    wr.params
+  );
+
+  const lr = range('l.given_at');
+  const [[ln]] = await pool.query(
+    `SELECT COALESCE(SUM(l.amount), 0) AS total_loan_given FROM loans l WHERE 1 = 1${lr.sql}`,
+    lr.params
+  );
+
+  let openingCash = 0;
+  if (!f) {
+    const [[oc]] = await pool.query("SELECT `value` FROM settings WHERE `key` = 'opening_cash'");
+    openingCash = Number(oc?.value) || 0;
+  }
+
+  const totalFund = Number(totals.total_fund) || 0;
+  const totalKisti = Number(kisti.total_kisti) || 0;
+  const totalWithdrawn = Number(wd.total_withdrawn) || 0;
+  const totalLoanGiven = Number(ln.total_loan_given) || 0;
+  const deductions = totalWithdrawn + totalLoanGiven;
+
+  return {
+    from: f,
+    to: t,
+    total_fund: totalFund,
+    total_kisti: totalKisti,
+    total_withdrawn: totalWithdrawn,
+    total_loan_given: totalLoanGiven,
+    total_deductions: deductions,
+    opening_cash: openingCash,
+    on_hand: openingCash + totalFund - deductions,
+  };
+}

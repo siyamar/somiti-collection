@@ -32,6 +32,7 @@ export async function getSettings(maskSecrets = true) {
   if (!settings.logo_path) settings.logo_path = '/logo.png';
   if (!settings.sms_enabled) settings.sms_enabled = '1';
   if (!settings.sms_template) settings.sms_template = DEFAULT_SMS_TEMPLATE;
+  if (!settings.opening_cash) settings.opening_cash = '0';
   settings.day_cutoff_hour = String(parseCutoffHour(settings.day_cutoff_hour || DEFAULT_CUTOFF_HOUR));
 
   if (maskSecrets && settings.sms_api_key) {
@@ -56,6 +57,7 @@ export async function updateSettings(updates = {}) {
     'sms_sender_id',
     'sms_template',
     'day_cutoff_hour',
+    'opening_cash',
   ];
 
   for (const key of allowedKeys) {
@@ -66,6 +68,16 @@ export async function updateSettings(updates = {}) {
       if (key === 'day_cutoff_hour') {
         val = parseCutoffHour(val);
         setCutoffHour(val);
+      }
+
+      if (key === 'opening_cash') {
+        const n = Number(String(val ?? '').replace(/,/g, '').trim() || 0);
+        if (!Number.isFinite(n) || n < 0) {
+          const err = new Error('শুরুর ক্যাশ / মূলধন সঠিক টাকার অঙ্কে দিন (০ বা তার বেশি)।');
+          err.status = 400;
+          throw err;
+        }
+        val = String(Math.round(n * 100) / 100);
       }
 
       if (key === 'sms_api_key') {

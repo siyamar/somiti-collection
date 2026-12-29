@@ -1,5 +1,6 @@
 import pool from '../db/pool.js';
 import { withTransaction } from '../db/tx.js';
+import { loanAdjustSql } from './savingsSql.js';
 
 // ঋণ প্রদানের রেকর্ড।
 // members.loan_amount = এই সদস্যের loans.repay_amount-এর যোগফল (মোট পরিশোধযোগ্য), তাই কালেকশন
@@ -24,12 +25,12 @@ function addMonths(isoDate, months) {
 
 // SQL কলাম (members টেবিলের alias `m` ধরে): বাকি ঋণ, চলতি ঋণের শেষ তারিখ, আর মেয়াদ পার হওয়া দিন।
 // একজন সদস্যের একসাথে একটাই চলতি ঋণ থাকে, তাই সর্বশেষ due_date-ই চলতি ঋণের শেষ তারিখ।
-const PAID_KISTI_SQL = `(
+const PAID_KISTI_SQL = `((
   SELECT COALESCE(SUM(pc.kisti_amount), 0)
   FROM collections pc
   JOIN collection_days pd ON pd.id = pc.day_id
   WHERE pc.member_id = m.id AND pd.status = 'confirmed' AND pc.is_latest = 1
-)`;
+) + ${loanAdjustSql('m.id')})`;
 const LOAN_DUE_SQL = `GREATEST(m.loan_amount - ${PAID_KISTI_SQL}, 0)`;
 const LOAN_END_SQL = `(SELECT MAX(ld.due_date) FROM loans ld WHERE ld.member_id = m.id)`;
 export const LOAN_STATUS_COLUMNS = `
@@ -56,13 +57,16 @@ async function lockMember(conn, memberId) {
   return rows[0];
 }
 
-async function paidKisti(conn, memberId) {
+// নিশ্চিত কিস্তি + সঞ্চয় থেকে ঋণে সমন্বয়
+export async function paidKisti(conn, memberId) {
   const [[row]] = await conn.query(
-    `SELECT COALESCE(SUM(c.kisti_amount), 0) AS paid
-     FROM collections c
-     JOIN collection_days d ON d.id = c.day_id
-     WHERE c.member_id = ? AND d.status = 'confirmed' AND c.is_latest = 1`,
-    [memberId]
+    `SELECT (
+       SELECT COALESCE(SUM(c.kisti_amount), 0)
+       FROM collections c
+       JOIN collection_days d ON d.id = c.day_id
+       WHERE c.member_id = ? AND d.status = 'confirmed' AND c.is_latest = 1
+     ) + ${loanAdjustSql('?')} AS paid`,
+    [memberId, memberId]
   );
   return Number(row.paid) || 0;
 }

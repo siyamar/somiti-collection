@@ -17,6 +17,11 @@ import {
   AlertCircle,
   Clock,
   ExternalLink,
+  HandCoins,
+  ArrowDownToLine,
+  Wallet,
+  Filter,
+  X,
 } from 'lucide-react';
 
 export default function DashboardPage() {
@@ -26,6 +31,11 @@ export default function DashboardPage() {
   const [dashboardData, setDashboardData] = useState(null);
   const [reminderSendingId, setReminderSendingId] = useState(null);
   const [toastMessage, setToastMessage] = useState(null);
+  // তহবিল কার্ডের from–to ফিল্টার: শুরুতে চলতি মাসের ১ তারিখ থেকে আজ (খালি = শুরু থেকে)
+  const [fundFrom, setFundFrom] = useState(() => dayjs(businessToday.date).startOf('month').format('YYYY-MM-DD'));
+  const [fundTo, setFundTo] = useState(() => businessToday.date);
+  const [funds, setFunds] = useState(null);
+  const [fundsLoading, setFundsLoading] = useState(false);
 
   // Time based Bangla greeting
   const getGreeting = () => {
@@ -51,6 +61,24 @@ export default function DashboardPage() {
   useEffect(() => {
     fetchDashboard(selectedDate);
   }, [selectedDate]);
+
+  useEffect(() => {
+    if (fundFrom && fundTo && fundFrom > fundTo) return; // ভুল রেঞ্জ — আগের হিসাবই থাকুক
+    let cancelled = false;
+    setFundsLoading(true);
+    api
+      .get('/dashboard/funds', { params: { from: fundFrom || undefined, to: fundTo || undefined } })
+      .then((res) => { if (!cancelled) setFunds(res.data); })
+      .catch((err) => console.error('Failed to load fund summary:', err))
+      .finally(() => { if (!cancelled) setFundsLoading(false); });
+    return () => { cancelled = true; };
+  }, [fundFrom, fundTo]);
+
+  const fundRangeInvalid = fundFrom && fundTo && fundFrom > fundTo;
+  const fundRangeLabel =
+    fundFrom || fundTo
+      ? `${fundFrom ? formatDate(fundFrom) : 'শুরু'} — ${fundTo ? formatDate(fundTo) : 'আজ'}`
+      : 'শুরু থেকে এখন পর্যন্ত';
 
   // Send single reminder SMS to an unpaid member
   const handleSendReminder = async (memberId, memberName) => {
@@ -168,7 +196,7 @@ export default function DashboardPage() {
       )}
 
       {/* 4 KPI Cards (Matching design/03-dashboard.png) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {/* Card 1: আজকের মোট কালেকশন (Forest Dark Green Card) */}
         <div className="p-5 bg-forest text-white rounded-card shadow-sm flex flex-col justify-between">
           <div className="text-xs text-mint/80 font-medium">আজকের মোট কালেকশন</div>
@@ -206,8 +234,11 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {/* Card 3: বকেয়া সদস্য (3+ দিন) */}
-        <div className="p-5 bg-white border border-line rounded-card shadow-sm flex flex-col justify-between">
+        {/* Card 3: বকেয়া সদস্য (3+ দিন) — ক্লিক করলে জামিনদার সহ প্রিন্টযোগ্য তালিকা */}
+        <Link
+          to="/dues"
+          className="p-5 bg-white border border-line rounded-card shadow-sm flex flex-col justify-between hover:border-wine/50 hover:shadow-md transition"
+        >
           <div className="text-xs text-ink-muted font-medium flex items-center justify-between">
             <span>বকেয়া সদস্য (3+ দিন)</span>
             <AlertTriangle className="w-4 h-4 text-wine" />
@@ -220,9 +251,59 @@ export default function DashboardPage() {
           </div>
           <div className="text-[11px] text-ink-light flex items-center justify-between">
             <span>পরপর 3 বা তার বেশি দিন অনাদায়ী</span>
+            <span className="underline text-wine flex items-center gap-1">
+              তালিকা দেখুন <ArrowRight className="w-3 h-3" />
+            </span>
+          </div>
+        </Link>
+
+      </div>
+
+      {/* তহবিল হিসাব: from–to ফিল্টার অনুযায়ী বদলায় */}
+      <div className="space-y-3">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <h3 className="font-serif-bn font-bold text-base text-ink">তহবিল ও হাতে নগদ</h3>
+            <p className="text-xs text-ink-light">
+              {fundRangeLabel}
+              {fundsLoading && <RefreshCw className="inline w-3 h-3 ml-1.5 animate-spin text-forest" />}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className={`flex items-center gap-1.5 bg-white border rounded-btn px-2.5 py-1.5 shadow-xs ${fundRangeInvalid ? 'border-brick' : 'border-line'}`}>
+              <Filter className="w-4 h-4 text-forest shrink-0" />
+              <span className="text-[11px] text-ink-muted">থেকে</span>
+              <input
+                type="date"
+                value={fundFrom}
+                max={fundTo || undefined}
+                onChange={(e) => setFundFrom(e.target.value)}
+                className="text-xs text-ink bg-transparent focus:outline-none"
+              />
+              <span className="text-[11px] text-ink-muted">পর্যন্ত</span>
+              <input
+                type="date"
+                value={fundTo}
+                min={fundFrom || undefined}
+                onChange={(e) => setFundTo(e.target.value)}
+                className="text-xs text-ink bg-transparent focus:outline-none"
+              />
+            </div>
+            {(fundFrom || fundTo) && (
+              <button
+                onClick={() => { setFundFrom(''); setFundTo(''); }}
+                className="text-[11px] px-2 py-1.5 bg-paper hover:bg-paper-dark text-forest font-medium rounded-btn flex items-center gap-1"
+              >
+                <X className="w-3 h-3" /> সব সময়
+              </button>
+            )}
           </div>
         </div>
+        {fundRangeInvalid && (
+          <p className="text-[11px] text-brick">শুরুর তারিখ শেষের তারিখের পরে হতে পারবে না।</p>
+        )}
 
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Card 4: সর্বমোট সঞ্চয় তহবিল */}
         <div className="p-5 bg-white border border-line rounded-card shadow-sm flex flex-col justify-between">
           <div className="text-xs text-ink-muted font-medium flex items-center justify-between">
@@ -231,13 +312,60 @@ export default function DashboardPage() {
           </div>
           <div className="my-2">
             <span className="font-serif-bn font-bold text-2xl lg:text-3xl text-forest">
-              ৳ {formatMoney(metrics.all_time_total)}
+              ৳ {formatMoney(funds?.total_fund ?? metrics.all_time_total)}
             </span>
           </div>
           <div className="text-[11px] text-ink-light">
-            সকল নিশ্চিত দিনের সংগৃহীত মোট আমানত
+            সঞ্চয় ৳ {formatMoney((funds?.total_fund || 0) - (funds?.total_kisti || 0))} + কিস্তি ৳ {formatMoney(funds?.total_kisti || 0)}
           </div>
         </div>
+
+        {/* Card 5: মোট সঞ্চয় উত্তোলন */}
+        <div className="p-5 bg-white border border-line rounded-card shadow-sm flex flex-col justify-between">
+          <div className="text-xs text-ink-muted font-medium flex items-center justify-between">
+            <span>মোট সঞ্চয় উত্তোলন</span>
+            <ArrowDownToLine className="w-4 h-4 text-brick" />
+          </div>
+          <div className="my-2">
+            <span className="font-serif-bn font-bold text-2xl lg:text-3xl text-brick">
+              ৳ {formatMoney(funds?.total_withdrawn || 0)}
+            </span>
+          </div>
+          <div className="text-[11px] text-ink-light">সদস্যদের তোলা সঞ্চয় (বাতিল বাদে)</div>
+        </div>
+
+        {/* Card 6: সদস্যদের দেওয়া মোট ঋণ */}
+        <div className="p-5 bg-white border border-line rounded-card shadow-sm flex flex-col justify-between">
+          <div className="text-xs text-ink-muted font-medium flex items-center justify-between">
+            <span>মোট ঋণ প্রদান</span>
+            <HandCoins className="w-4 h-4 text-saffron" />
+          </div>
+          <div className="my-2">
+            <span className="font-serif-bn font-bold text-2xl lg:text-3xl text-ink">
+              ৳ {formatMoney(funds?.total_loan_given || 0)}
+            </span>
+          </div>
+          <div className="text-[11px] text-ink-light">সদস্যদের হাতে দেওয়া ঋণের টাকা</div>
+        </div>
+
+        {/* Card 7: হাতে নগদ = শুরুর ক্যাশ + মোট আদায় − উত্তোলন − দেওয়া ঋণ */}
+        <div className={`p-5 text-white rounded-card shadow-sm flex flex-col justify-between ${(funds?.on_hand || 0) < 0 ? 'bg-brick' : 'bg-forest'}`}>
+          <div className="text-xs text-mint/80 font-medium flex items-center justify-between">
+            <span>হাতে নগদ (On Hand){(funds?.on_hand || 0) < 0 ? ' · ঘাটতি' : ''}</span>
+            <Wallet className="w-4 h-4 text-mint" />
+          </div>
+          <div className="my-2">
+            <span className="font-serif-bn font-bold text-2xl lg:text-3xl tracking-tight">
+              {(funds?.on_hand || 0) < 0 ? '−' : ''}৳ {formatMoney(Math.abs(funds?.on_hand || 0))}
+            </span>
+          </div>
+          <div className="text-[11px] text-mint/70 leading-relaxed">
+            {funds?.opening_cash > 0 && <div>শুরুর ক্যাশ ৳ {formatMoney(funds.opening_cash)} যোগ</div>}
+            মোট আদায় − (উত্তোলন + ঋণ ৳ {formatMoney(funds?.total_deductions || 0)})
+            {fundFrom && <div className="opacity-80">"থেকে" তারিখ দিলে শুরুর ক্যাশ ধরা হয় না</div>}
+          </div>
+        </div>
+      </div>
       </div>
 
       {/* Middle Grid: 14-day Chart & Today's SMS Status (Matching design/03-dashboard.png) */}

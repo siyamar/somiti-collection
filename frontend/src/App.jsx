@@ -14,6 +14,8 @@ import ReportsPage from './pages/ReportsPage';
 import UsersPage from './pages/UsersPage';
 import SettingsPage from './pages/SettingsPage';
 import SmsPage from './pages/SmsPage';
+import DuesListPage from './pages/DuesListPage';
+// import SavingsPage from './pages/SavingsPage'; // সঞ্চয় হিসাব চালু করলে আবার খুলুন
 import { RefreshCw } from 'lucide-react';
 
 const queryClient = new QueryClient();
@@ -94,6 +96,9 @@ export default function App() {
               <Route path="collections-old" element={<CollectionsOld />} />
               <Route path="members" element={<MembersPage />} />
               <Route path="members/:id" element={<MemberDetailPage />} />
+              <Route path="dues" element={<DuesListPage />} />
+              {/* Disabled until ready — restore: <Route path="savings" element={<SavingsPage />} /> */}
+              <Route path="savings" element={<Navigate to="/dashboard" replace />} />
               {/* Disabled until ready — restore: <Route path="reports" element={<ReportsPage />} /> */}
               <Route path="reports" element={<Navigate to="/dashboard" replace />} />
               <Route

@@ -1,6 +1,7 @@
 import pool from '../db/pool.js';
 import { withTransaction } from '../db/tx.js';
 import { addLoanRow, LOAN_STATUS_COLUMNS } from './loanService.js';
+import { withdrawnSql, withdrawalTotals, NO_WITHDRAWAL } from './savingsSql.js';
 
 /**
  * Throws 409 if the given member code is already used by another member
@@ -73,7 +74,8 @@ export async function createMember(memberData, createdBy) {
 
     const memberCode = memberData.member_code;
     const joinedAt = memberData.joined_at || today();
-    const collectorId = memberData.collector_id !== undefined ? (memberData.collector_id || null) : (createdBy || null);
+    // ফর্মে মাঠকর্মী বাছলে সেটাই, না বাছলে খালি (NULL), ভর্তিকারীর id বসানো হয় না
+    const collectorId = memberData.collector_id || null;
 
     const [result] = await conn.query(
       `INSERT INTO members (
@@ -203,7 +205,7 @@ export async function getMembers({ q, area, status, collector_id, page = 1, limi
         FROM collections c
         JOIN collection_days d ON d.id = c.day_id
         WHERE c.member_id = m.id AND d.status = 'confirmed' AND c.is_latest = 1
-      ) AS total_savings,
+      ) - ${withdrawnSql('m.id')} AS total_savings,
       (
         SELECT MAX(d.collect_date)
         FROM collections c
@@ -261,7 +263,7 @@ export async function getMemberById(id) {
         FROM collections c
         JOIN collection_days d ON d.id = c.day_id
         WHERE c.member_id = m.id AND d.status = 'confirmed' AND c.is_latest = 1
-      ) AS total_savings,
+      ) - ${withdrawnSql('m.id')} AS total_savings,
       (
         SELECT COUNT(*)
         FROM collections c
@@ -459,6 +461,12 @@ export async function getMemberTransactions(memberId, from, to) {
 
   const [rows] = await pool.query(query, queryParams);
   return rows;
+}
+
+/** সদস্যের মোট active সঞ্চয় উত্তোলন ও ঋণে সমন্বয় */
+export async function getMemberWithdrawalTotals(memberId) {
+  const map = await withdrawalTotals(pool, { memberId });
+  return map.get(memberId) || NO_WITHDRAWAL;
 }
 
 /**

@@ -413,7 +413,7 @@ export default function MemberDetailPage() {
         <div className="member-print-modal fixed inset-0 z-50 overflow-y-auto bg-black/60 flex items-start justify-center p-4">
           <style>{`
             @media print {
-              @page { size: A4; margin: 0; }
+              @page { size: A4 portrait; margin: 0.5in; } /* সব প্রিন্টে একই মার্জিন (lib/printDoc.js) */
               html, body { background: #fff !important; }
               body > #root { display: none !important; }
               .member-print-modal {
@@ -428,7 +428,7 @@ export default function MemberDetailPage() {
                 max-width: none !important;
                 border-radius: 0 !important;
                 box-shadow: none !important;
-                padding: 12mm !important;
+                padding: 0 !important;
               }
               .member-print-doc { border: none !important; padding: 0 !important; }
               * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }

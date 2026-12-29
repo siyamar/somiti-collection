@@ -3,6 +3,7 @@ import { withTransaction } from '../db/tx.js';
 import dayjs from 'dayjs';
 import { DEFAULT_SMS_TEMPLATE, renderDailySms } from './sms/template.js';
 import { businessToday } from './businessDay.js';
+import { withdrawalTotals, NO_WITHDRAWAL } from './savingsSql.js';
 
 /**
  * Validates date rules according to user role:
@@ -483,16 +484,21 @@ export async function getDayPendingSheet(dateStr, user, filterCollectorId = null
       params
     );
 
-    const formattedRows = rows.map((r) => ({
-      member_id: r.member_id,
-      name: r.name,
-      member_code: r.member_code,
-      expected_installment: Number(r.expected_installment) || 0,
-      expected_savings: Number(r.expected_savings) || 0,
-      loan_amount: Number(r.loan_amount) || 0,
-      total_installment: Number(r.total_installment) || 0,
-      total_savings: Number(r.total_savings) || 0,
-    }));
+    // এই তারিখ পর্যন্ত (সেই দিনসহ) সঞ্চয় উত্তোলন বাদ, ঋণে সমন্বয় কিস্তিতে যোগ
+    const adj = await withdrawalTotals(conn, { upTo: dateStr });
+    const formattedRows = rows.map((r) => {
+      const a = adj.get(Number(r.member_id)) || NO_WITHDRAWAL;
+      return {
+        member_id: r.member_id,
+        name: r.name,
+        member_code: r.member_code,
+        expected_installment: Number(r.expected_installment) || 0,
+        expected_savings: Number(r.expected_savings) || 0,
+        loan_amount: Number(r.loan_amount) || 0,
+        total_installment: (Number(r.total_installment) || 0) + a.loanAdjust,
+        total_savings: (Number(r.total_savings) || 0) - a.withdrawn,
+      };
+    });
 
     return {
       day,
@@ -819,7 +825,9 @@ export async function confirmDay(dayId, user) {
         [row.member_id]
       );
       const memberTotal = Number(totRow[0].total);
-      const loanDue = Math.max(Number(row.loan_amount) - Number(totRow[0].kisti), 0);
+      const adj = (await withdrawalTotals(conn, { memberId: row.member_id })).get(Number(row.member_id)) || NO_WITHDRAWAL;
+      const loanDue = Math.max(Number(row.loan_amount) - Number(totRow[0].kisti) - adj.loanAdjust, 0);
+      const totalSavings = Number(totRow[0].savings) - adj.withdrawn;
 
       // ভুল নম্বরে SMS পাঠালে টাকা খরচ হয় কিন্তু কেউ পায় না — তাই queue-তেই ঢোকাই না
       const phone = String(row.phone || '').replace(/\D/g, '');
@@ -835,7 +843,7 @@ export async function confirmDay(dayId, user) {
         kisti: Math.round(row.kisti_amount),
         savings: Math.round(row.savings_amount),
         loan_due: Math.round(loanDue),
-        total_savings: Math.round(totRow[0].savings),
+        total_savings: Math.round(totalSavings),
         amount: Math.round(row.amount),
         total: Math.round(memberTotal),
         org: orgName,
@@ -1086,6 +1094,8 @@ export async function getDayPrintSheet(dateStr, user, filterCollectorId = null) 
   );
 
   const settings = await getSettingsMap();
+  // প্রিন্ট শিটে এই তারিখ পর্যন্ত সঞ্চয় উত্তোলন বাদ, ঋণে সমন্বয় কিস্তিতে যোগ
+  const adj = await withdrawalTotals(pool, { upTo: dateStr });
 
   return {
     org: {
@@ -1107,8 +1117,8 @@ export async function getDayPrintSheet(dateStr, user, filterCollectorId = null) 
       collected: r.collection_id != null,
       installment: r.collection_id != null ? Number(r.kisti_amount) || 0 : null,
       savings: r.collection_id != null ? Number(r.savings_amount) || 0 : null,
-      prev_installment: Number(r.prev_installment) || 0,
-      prev_savings: Number(r.prev_savings) || 0,
+      prev_installment: (Number(r.prev_installment) || 0) + (adj.get(Number(r.member_id)) || NO_WITHDRAWAL).loanAdjust,
+      prev_savings: (Number(r.prev_savings) || 0) - (adj.get(Number(r.member_id)) || NO_WITHDRAWAL).withdrawn,
     })),
   };
 }

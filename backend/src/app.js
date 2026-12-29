@@ -18,6 +18,7 @@ import settingsRoutes from './routes/settingsRoutes.js';
 import smsRoutes from './routes/smsRoutes.js';
 import dashboardRoutes from './routes/dashboardRoutes.js';
 import reportRoutes from './routes/reportRoutes.js';
+import savingsRoutes from './routes/savingsRoutes.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -69,6 +70,7 @@ app.use('/api/settings', settingsRoutes);
 app.use('/api/sms', smsRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/reports', reportRoutes);
+app.use('/api/savings', savingsRoutes);
 
 // Health check endpoint
 app.get('/api/health', async (req, res) => {

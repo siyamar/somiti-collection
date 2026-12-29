@@ -29,6 +29,15 @@ export default {
           DEFAULT: '#B2452E',
           light: '#F8E5DF',
         },
+        // পুরোনো নাম — কিছু পেজে wine/ochre ব্যবহার হয়েছে, তাই brick/saffron-এর alias
+        wine: {
+          DEFAULT: '#B2452E',
+          light: '#F8E5DF',
+        },
+        ochre: {
+          DEFAULT: '#D8961C',
+          light: '#FBF0D9',
+        },
         ok: {
           DEFAULT: '#2D7A4E',
           light: '#E2F1E7',

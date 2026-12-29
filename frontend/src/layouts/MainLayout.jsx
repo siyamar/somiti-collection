@@ -18,6 +18,7 @@ import {
   ChevronDown,
   Send,
   MessageSquareWarning,
+  PiggyBank,
 } from 'lucide-react';
 
 export default function MainLayout() {
@@ -52,6 +53,13 @@ export default function MainLayout() {
       to: '/members',
       label: 'সদস্য',
       icon: Users,
+      adminOnly: false,
+    },
+    {
+      to: '/savings',
+      disabled: true, // feature not ready yet
+      label: 'সঞ্চয় হিসাব',
+      icon: PiggyBank,
       adminOnly: false,
     },
     {

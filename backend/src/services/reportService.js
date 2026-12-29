@@ -284,6 +284,7 @@ export async function getDuesReport({ min_days = 3, area, format = 'json' }) {
           WHERE d.status='confirmed' AND d.collect_date >= t.joined_at
             AND (t.last_paid IS NULL OR d.collect_date > t.last_paid)) AS missed_days
       FROM (SELECT m.id, m.name, m.member_code, m.phone, m.area, m.joined_at, m.daily_amount,
+              m.guarantor_name, m.guarantor_phone,
               (SELECT MAX(d.collect_date) FROM collections c JOIN collection_days d ON d.id=c.day_id
                 WHERE c.member_id=m.id AND c.amount>0 AND d.status='confirmed' AND c.is_latest = 1) AS last_paid,
               (SELECT COALESCE(SUM(c.amount), 0) FROM collections c JOIN collection_days d ON d.id=c.day_id
@@ -315,6 +316,8 @@ export async function getDuesReport({ min_days = 3, area, format = 'json' }) {
       member_code: r.member_code,
       phone: r.phone,
       area: r.area,
+      guarantor_name: r.guarantor_name,
+      guarantor_phone: r.guarantor_phone,
       joined_at: r.joined_at,
       daily_amount: dailyAmt,
       last_paid: r.last_paid,
@@ -376,7 +379,17 @@ export async function getDuesReport({ min_days = 3, area, format = 'json' }) {
     return { isFile: true, buffer, filename: `due_list_min_${minDaysNum}_days.xlsx` };
   }
 
-  return { summary, items };
+  // প্রিন্ট শিটের শিরোনামের জন্য সমিতির নাম
+  const [orgRows] = await pool.query(
+    "SELECT `key`, `value` FROM settings WHERE `key` IN ('org_name', 'org_address', 'logo_path')"
+  );
+  const org = Object.fromEntries(orgRows.map((r) => [r.key, r.value || '']));
+
+  return {
+    summary,
+    items,
+    org: { name: org.org_name || 'সবুজ বাংলা সমবায় সমিতি লিঃ', address: org.org_address || '', logo: org.logo_path || '/logo.png' },
+  };
 }
 
 /**

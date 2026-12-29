@@ -34,6 +34,31 @@ export const MEMBER_DOCUMENTS_TABLE = `
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
 `;
 
+// migration 011: সঞ্চয় উত্তোলন। সদস্যের সঞ্চয় ব্যালেন্স = নিশ্চিত দিনের মোট সঞ্চয় জমা − active উত্তোলন।
+// type: partial = আংশিক, full = সম্পূর্ণ (সদস্যপদ বন্ধ), loan_adjust = সঞ্চয় থেকে বাকি ঋণ কাটা
+// (loan_adjust-এর টাকা ঋণের পরিশোধিত কিস্তি হিসেবেও গোনা হয়)।
+// রেকর্ড মোছা হয় না; ভুল হলে status = 'cancelled' + কারণ।
+export const SAVINGS_WITHDRAWALS_TABLE = `
+  CREATE TABLE IF NOT EXISTS savings_withdrawals (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    member_id INT UNSIGNED NOT NULL,
+    amount DECIMAL(12,2) NOT NULL,
+    withdraw_date DATE NOT NULL,
+    type ENUM('partial','full','loan_adjust') NOT NULL DEFAULT 'partial',
+    note VARCHAR(255) NULL,
+    status ENUM('active','cancelled') NOT NULL DEFAULT 'active',
+    cancel_reason VARCHAR(255) NULL,
+    cancelled_by INT UNSIGNED NULL,
+    cancelled_at DATETIME NULL,
+    created_by INT UNSIGNED NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (member_id) REFERENCES members(id),
+    FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL,
+    FOREIGN KEY (cancelled_by) REFERENCES users(id) ON DELETE SET NULL,
+    INDEX idx_sw_member (member_id, status, withdraw_date)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+`;
+
 export async function ensureSchema() {
   try {
     for (const [col, def] of MEMBER_COLUMNS) {
@@ -44,6 +69,7 @@ export async function ensureSchema() {
       }
     }
     await pool.query(MEMBER_DOCUMENTS_TABLE);
+    await pool.query(SAVINGS_WITHDRAWALS_TABLE);
 
     const [tpl] = await pool.query(
       `INSERT INTO settings (\`key\`, \`value\`) VALUES ('sms_template', ?)

@@ -214,6 +214,7 @@ export default function ReportsPage() {
       {/* Printable CSS style rules */}
       <style>{`
         @media print {
+          @page { size: A4 portrait; margin: 0.5in; } /* সব প্রিন্টে একই মার্জিন (lib/printDoc.js) */
           body * {
             visibility: hidden;
           }
@@ -226,7 +227,7 @@ export default function ReportsPage() {
             top: 0;
             width: 100%;
             background: white !important;
-            padding: 20px !important;
+            padding: 0 !important;
             box-shadow: none !important;
             border: none !important;
           }

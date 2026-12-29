@@ -6,5 +6,6 @@ const router = Router();
 
 router.use(authMiddleware);
 router.get('/', dashboardCtrl.getDashboard);
+router.get('/funds', dashboardCtrl.getFunds);
 
 export default router;

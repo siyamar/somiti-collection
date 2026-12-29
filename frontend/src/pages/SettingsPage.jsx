@@ -37,6 +37,7 @@ export default function SettingsPage() {
     sms_sender_id: '',
     sms_template: '',
     day_cutoff_hour: '15',
+    opening_cash: '0',
   });
 
   // Editing API key toggle
@@ -577,6 +578,25 @@ export default function SettingsPage() {
                     </select>
                     <p className="mt-1 text-[11px] text-ink-light">
                       যেমন ৩টা PM হলে ১৯ তারিখ বিকাল ৩টা থেকে ২০ তারিখ দুপুর ২:৫৯ পর্যন্ত সব জমা ১৯ তারিখের শিটে যাবে।
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-ink-muted mb-1.5">
+                      শুরুর ক্যাশ / মূলধন (৳)
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="any"
+                      name="opening_cash"
+                      value={formData.opening_cash}
+                      onChange={handleChange}
+                      className="w-full h-input px-3 bg-paper border border-line rounded-btn text-sm text-ink font-mono-num focus:outline-none focus:border-forest"
+                      placeholder="0"
+                    />
+                    <p className="mt-1 text-[11px] text-ink-light">
+                      সফটওয়্যারে হিসাব শুরুর আগে সমিতির হাতে/মূলধনে যত টাকা ছিল। ড্যাশবোর্ডের "হাতে নগদ"-এ যোগ হয়।
                     </p>
                   </div>
                 </div>
