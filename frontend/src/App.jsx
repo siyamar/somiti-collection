@@ -109,10 +109,22 @@ export default function App() {
                   </ProtectedRoute>
                 }
               />
-              {/* Disabled until ready — restore: element={<ProtectedRoute adminOnly><SmsPage mode="pending" /></ProtectedRoute>} */}
-              <Route path="sms-queue" element={<Navigate to="/dashboard" replace />} />
-              {/* Disabled until ready — restore: element={<ProtectedRoute adminOnly><SmsPage mode="failed" /></ProtectedRoute>} */}
-              <Route path="failed-sms" element={<Navigate to="/dashboard" replace />} />
+              <Route
+                path="sms-queue"
+                element={
+                  <ProtectedRoute adminOnly>
+                    <SmsPage mode="pending" />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="failed-sms"
+                element={
+                  <ProtectedRoute adminOnly>
+                    <SmsPage mode="failed" />
+                  </ProtectedRoute>
+                }
+              />
               <Route
                 path="settings"
                 element={

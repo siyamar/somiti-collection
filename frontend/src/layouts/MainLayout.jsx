@@ -71,14 +71,12 @@ export default function MainLayout() {
     },
     {
       to: '/sms-queue',
-      disabled: true, // feature not ready yet
       label: 'SMS পাঠান',
       icon: Send,
       adminOnly: true,
     },
     {
       to: '/failed-sms',
-      disabled: true, // feature not ready yet
       label: 'ব্যর্থ SMS',
       icon: MessageSquareWarning,
       adminOnly: true,
